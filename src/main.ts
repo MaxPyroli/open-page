@@ -112,6 +112,25 @@ async function openHtml(path: string) {
   els.frame.src = assetUrl(path);
 }
 
+// Scripts des pages HTML : bloqués par défaut, option mémorisée.
+const scriptsBtn = $("btn-scripts");
+let scriptsOn = false;
+try { scriptsOn = localStorage.getItem("html-scripts") === "1"; } catch { /* ignoré */ }
+
+function applyScripts(reload: boolean) {
+  els.frame.setAttribute("sandbox", scriptsOn ? "allow-same-origin allow-scripts" : "allow-same-origin");
+  scriptsBtn.textContent = scriptsOn ? "Scripts : Oui" : "Scripts : Non";
+  scriptsBtn.setAttribute("aria-pressed", String(scriptsOn));
+  // Un changement de sandbox ne s'applique qu'au prochain chargement.
+  if (reload && els.frame.getAttribute("src")) els.frame.src = els.frame.src;
+}
+scriptsBtn.addEventListener("click", () => {
+  scriptsOn = !scriptsOn;
+  try { localStorage.setItem("html-scripts", scriptsOn ? "1" : "0"); } catch { /* ignoré */ }
+  applyScripts(true);
+});
+applyScripts(false);
+
 async function openPdf(path: string) {
   const myLoad = ++loadId;
   const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_file", { path }));
@@ -314,6 +333,10 @@ async function renderPage(v: PageView) {
       canvasContext: ctx,
       viewport,
       transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+      // Mode sombre : texte et vecteurs recolorés, images laissées intactes (pas d'inversion).
+      pageColors: document.body.classList.contains("night")
+        ? { background: "#16181d", foreground: "#e4e6eb" }
+        : undefined,
     });
     v.renderTask = task;
     await task.promise;
@@ -493,7 +516,17 @@ function applyTheme(t: Theme, save = true) {
   const root = document.documentElement;
   if (t === "auto") root.removeAttribute("data-theme");
   else root.dataset.theme = t;
-  document.body.classList.toggle("night", t === "dark" || (t === "auto" && systemDark.matches));
+  const wasNight = document.body.classList.contains("night");
+  const night = t === "dark" || (t === "auto" && systemDark.matches);
+  document.body.classList.toggle("night", night);
+  if (night !== wasNight && observer) {
+    // Re-rend les pages affichées avec les nouvelles couleurs.
+    for (const v of views) {
+      cancelRender(v);
+      observer.unobserve(v.el);
+      observer.observe(v.el);
+    }
+  }
   els.theme.textContent = THEME_LABEL[t];
   if (save) {
     try { localStorage.setItem("theme", t); } catch { /* ignoré */ }

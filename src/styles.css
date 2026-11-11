@@ -87,6 +87,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 body.mode-html .pdf-only,
 body.mode-none .pdf-only { display: none; }
+body:not(.mode-html) .html-only { display: none; }
+#btn-scripts[aria-pressed="true"] { border-color: var(--accent, currentColor); }
 
 #viewer { flex: 1; position: relative; overflow: auto; touch-action: pan-x pan-y; overflow-anchor: none; }
 
@@ -158,8 +160,7 @@ button.primary:hover:not(:disabled) { translate: 0 -2px; filter: brightness(1.08
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 .page canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-body.night .page canvas { filter: invert(1) hue-rotate(180deg); }
-body.night .page { background: #111; }
+body.night .page { background: #16181d; }
 
 .page .textLayer { position: absolute; inset: 0; }
 .page .textLayer span.hit { background: var(--hit); color: transparent; border-radius: 2px; }
