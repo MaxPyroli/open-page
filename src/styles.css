@@ -87,6 +87,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 body.mode-html .pdf-only,
 body.mode-none .pdf-only { display: none; }
+#recent { margin-top: 18px; max-width: 420px; width: 100%; text-align: left; }
+#recent h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; display: flex; justify-content: space-between; }
+#recent ul { list-style: none; margin: 0; padding: 0; }
+#recent button.link { background: none; border: 0; padding: 3px 0; color: inherit; cursor: pointer; font: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+#recent h2 button.link { color: var(--muted); font-size: 12px; font-weight: 400; }
+#recent button.link:hover { text-decoration: underline; color: var(--accent, inherit); }
 body:not(.mode-html) .html-only { display: none; }
 #btn-scripts[aria-pressed="true"] { border-color: var(--accent, currentColor); }
 
@@ -160,7 +166,6 @@ button.primary:hover:not(:disabled) { translate: 0 -2px; filter: brightness(1.08
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 .page canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-body.night .page { background: #16181d; }
 
 .page .textLayer { position: absolute; inset: 0; }
 .page .textLayer span.hit { background: var(--hit); color: transparent; border-radius: 2px; }

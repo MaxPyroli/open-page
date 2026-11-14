@@ -69,6 +69,41 @@ function fileName(path: string) {
 
 // ---------------------------------------------------------------- ouverture
 
+// Historique : les 10 derniers documents, gardés en local (jamais envoyés nulle part).
+const RECENT_MAX = 10;
+function loadRecent(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem("recent") ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch { return []; }
+}
+function saveRecent(list: string[]) {
+  try { localStorage.setItem("recent", JSON.stringify(list.slice(0, RECENT_MAX))); } catch { /* ignoré */ }
+  renderRecent();
+}
+function addRecent(path: string) { saveRecent([path, ...loadRecent().filter((p) => p !== path)]); }
+function removeRecent(path: string) { saveRecent(loadRecent().filter((p) => p !== path)); }
+
+function renderRecent() {
+  const list = loadRecent();
+  const box = $("recent");
+  box.hidden = list.length === 0;
+  $("recent-list").replaceChildren(
+    ...list.map((p) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.className = "link";
+      b.title = p;
+      b.textContent = fileName(p);
+      b.addEventListener("click", () => void openPath(p));
+      li.appendChild(b);
+      return li;
+    }),
+  );
+}
+$("btn-clear-recent").addEventListener("click", () => saveRecent([]));
+renderRecent();
+
 async function openPath(path: string) {
   const lower = path.toLowerCase();
   try {
@@ -80,8 +115,10 @@ async function openPath(path: string) {
       showError("Format non pris en charge (PDF ou HTML uniquement).");
       return;
     }
+    addRecent(path);
     await getCurrentWindow().setTitle(`${fileName(path)} – Open Page`);
   } catch (e) {
+    if (String((e as Error)?.message ?? e).includes("Impossible de lire")) removeRecent(path); // fichier déplacé ou supprimé
     showError(`Impossible d'ouvrir ${fileName(path)} : ${String((e as Error)?.message ?? e)}`);
   }
 }
@@ -333,10 +370,6 @@ async function renderPage(v: PageView) {
       canvasContext: ctx,
       viewport,
       transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-      // Mode sombre : texte et vecteurs recolorés, images laissées intactes (pas d'inversion).
-      pageColors: document.body.classList.contains("night")
-        ? { background: "#16181d", foreground: "#e4e6eb" }
-        : undefined,
     });
     v.renderTask = task;
     await task.promise;
@@ -516,17 +549,7 @@ function applyTheme(t: Theme, save = true) {
   const root = document.documentElement;
   if (t === "auto") root.removeAttribute("data-theme");
   else root.dataset.theme = t;
-  const wasNight = document.body.classList.contains("night");
-  const night = t === "dark" || (t === "auto" && systemDark.matches);
-  document.body.classList.toggle("night", night);
-  if (night !== wasNight && observer) {
-    // Re-rend les pages affichées avec les nouvelles couleurs.
-    for (const v of views) {
-      cancelRender(v);
-      observer.unobserve(v.el);
-      observer.observe(v.el);
-    }
-  }
+  document.body.classList.toggle("night", t === "dark" || (t === "auto" && systemDark.matches));
   els.theme.textContent = THEME_LABEL[t];
   if (save) {
     try { localStorage.setItem("theme", t); } catch { /* ignoré */ }
