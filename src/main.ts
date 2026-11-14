@@ -1,7 +1,7 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, ask } from "@tauri-apps/plugin-dialog";
+import { initAnnotate, makeHlLayer, resetForDocument, updateTitle, saveDoc, dirty } from "./annotate";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
@@ -106,6 +106,7 @@ renderRecent();
 
 async function openPath(path: string) {
   const lower = path.toLowerCase();
+  if (dirty && !(await ask("Des surlignages ne sont pas enregistrés. Ouvrir un autre fichier quand même ?", { title: "Open Page", kind: "warning", okLabel: "Ouvrir", cancelLabel: "Annuler" }))) return;
   try {
     if (lower.endsWith(".pdf")) {
       await openPdf(path);
@@ -116,7 +117,7 @@ async function openPath(path: string) {
       return;
     }
     addRecent(path);
-    await getCurrentWindow().setTitle(`${fileName(path)} – Open Page`);
+    await updateTitle(fileName(path));
   } catch (e) {
     if (String((e as Error)?.message ?? e).includes("Impossible de lire")) removeRecent(path); // fichier déplacé ou supprimé
     showError(`Impossible d'ouvrir ${fileName(path)} : ${String((e as Error)?.message ?? e)}`);
@@ -172,7 +173,7 @@ async function openPdf(path: string) {
   const myLoad = ++loadId;
   const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_file", { path }));
   const task = pdfjs.getDocument({
-    data: bytes,
+    data: bytes.slice(), // pdf.js détache son buffer : on garde le nôtre pour l'enregistrement
     cMapUrl: "/cmaps/",
     cMapPacked: true,
     standardFontDataUrl: "/standard_fonts/",
@@ -185,6 +186,7 @@ async function openPdf(path: string) {
 
   closePdf();
   els.frame.removeAttribute("src");
+  resetForDocument(bytes, path);
   pdf = doc;
   pdfTask = task;
   setMode("pdf");
@@ -377,7 +379,7 @@ async function renderPage(v: PageView) {
 
     const textDiv = document.createElement("div");
     textDiv.className = "textLayer";
-    v.el.replaceChildren(canvas, textDiv);
+    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv);
     const textLayer = new pdfjs.TextLayer({
       textContentSource: v.page.streamTextContent(),
       container: textDiv,
@@ -560,7 +562,8 @@ systemDark.addEventListener("change", () => applyTheme(theme, false));
 
 window.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === "o") { e.preventDefault(); void chooseFile(); }
+  if (mod && e.key.toLowerCase() === "s" && pdf) { e.preventDefault(); void saveDoc(e.shiftKey); }
+  else if (mod && e.key.toLowerCase() === "o") { e.preventDefault(); void chooseFile(); }
   else if (mod && e.key.toLowerCase() === "f" && pdf) { e.preventDefault(); els.searchInput.focus(); els.searchInput.select(); }
   else if (mod && (e.key === "+" || e.key === "=")) { e.preventDefault(); zoomBy(1.2); }
   else if (mod && e.key === "-") { e.preventDefault(); zoomBy(1 / 1.2); }
@@ -638,4 +641,20 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   const initial = await invoke<string | null>("initial_file");
   if (initial) await openPath(initial);
+});
+
+// ---------------------------------------------------------------- annotations
+
+initAnnotate({
+  viewer: els.viewer,
+  getPdf: () => pdf,
+  getScale: () => scale,
+  getPageEl: (n) => views[n - 1]?.el,
+  pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
+  redraw: () => {
+    for (const v of views) v.el.querySelector(".hl-layer")?.replaceWith(makeHlLayer(v.index));
+  },
+  showError,
+  fileName,
+  open: openPath,
 });

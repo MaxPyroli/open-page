@@ -8,6 +8,45 @@ fn read_file(path: String) -> Result<Response, String> {
         .map_err(|e| format!("Impossible de lire {path} : {e}"))
 }
 
+/// Écrit un fichier (octets bruts dans le corps, chemin encodé dans l'en-tête `path`).
+/// Passe par un fichier temporaire puis un renommage : l'original n'est jamais à moitié écrit.
+#[tauri::command]
+fn write_file(request: tauri::ipc::Request) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("données manquantes".into());
+    };
+    let path = request
+        .headers()
+        .get("path")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("chemin manquant")?;
+    let path = percent_decode(path);
+    let tmp = format!("{path}.openpage-tmp");
+    std::fs::write(&tmp, data).map_err(|e| format!("Impossible d'écrire {path} : {e}"))?;
+    std::fs::rename(&tmp, &path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("Impossible d'écrire {path} : {e}")
+    })
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Autorise le protocole `asset:` à servir le dossier d'un fichier HTML local,
 /// pour que ses images / CSS relatifs s'affichent (et uniquement ce dossier).
 #[tauri::command]
@@ -33,7 +72,7 @@ fn initial_file() -> Option<String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_file, initial_file, allow_dir])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, initial_file, allow_dir])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

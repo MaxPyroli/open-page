@@ -32,6 +32,8 @@
         <button id="btn-search-prev" title="Résultat précédent">↑</button>
         <button id="btn-search-next" title="Résultat suivant">↓</button>
       </div>
+      <button id="btn-save" class="pdf-only" title="Enregistrer les surlignages dans le fichier (Ctrl+S)">Enregistrer</button>
+      <button id="btn-saveas" class="pdf-only" title="Enregistrer une copie annotée (Ctrl+Maj+S)">Copie…</button>
       <button id="btn-scripts" class="html-only" title="Autoriser ou bloquer les scripts de la page HTML (bloqués par défaut)">Scripts : Non</button>
       <button id="btn-theme" title="Changer de thème : automatique (système), clair ou sombre">Thème : Auto</button>
       <button id="btn-about" title="À propos d'Open Page">À propos</button>
@@ -54,6 +56,12 @@
       <div id="pages" hidden></div>
       <iframe id="html-frame" hidden sandbox="allow-same-origin" title="Document HTML"></iframe>
     </main>
+
+    <div id="sel-bar" hidden role="toolbar" aria-label="Surligner la sélection"></div>
+    <div id="hl-pop" hidden>
+      <textarea id="hl-note" rows="3" placeholder="Ajouter une note…"></textarea>
+      <div class="hl-row"><span id="hl-colors"></span><button id="hl-del" class="link">Supprimer</button></div>
+    </div>
 
     <dialog id="about" aria-labelledby="about-title">
       <div id="about-main">
