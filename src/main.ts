@@ -4,6 +4,7 @@ import { initDraw, makeInkLayer, redrawInk, setDrawing } from "./draw";
 import { extractHighlights } from "./highlights";
 import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty } from "./annotate";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
@@ -667,6 +668,11 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (p.type === "enter" || p.type === "over") document.body.classList.add("dragging");
     else document.body.classList.remove("dragging");
     if (p.type === "drop" && p.paths.length) void openPath(p.paths[0]);
+  });
+
+  // Fermeture avec des annotations non enregistrées : on prévient avant de les perdre.
+  await getCurrentWindow().onCloseRequested(async (event) => {
+    if (dirty && !(await ask("Des annotations ne sont pas enregistrées. Fermer quand même ?", { title: "Open Page", kind: "warning", okLabel: "Fermer", cancelLabel: "Annuler" }))) event.preventDefault();
   });
 
   const initial = await invoke<string | null>("initial_file");

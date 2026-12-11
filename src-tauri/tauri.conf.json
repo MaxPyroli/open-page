@@ -46,6 +46,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "fileAssociations": [
+      { "ext": ["pdf"], "name": "Document PDF", "role": "Editor" },
+      { "ext": ["html", "htm"], "name": "Page HTML", "role": "Viewer" }
+    ],
     "publisher": "Paname Dev",
     "copyright": "© 2026 Paname Dev",
     "shortDescription": "Lire et annoter des PDF, lire des pages HTML. Hors ligne, sans pub, sans pistage."
