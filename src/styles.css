@@ -81,9 +81,11 @@ button[aria-pressed="true"] { background: var(--accent); color: #fff; border-col
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 #page-input { width: 56px; text-align: center; }
-#search-input { width: 130px; min-width: 70px; flex-shrink: 1; }
+#search-input { width: 112px; min-width: 70px; flex-shrink: 1; }
 #zoom-label { min-width: 52px; text-align: center; }
-#page-total, #search-count { color: var(--muted); min-width: 40px; }
+#page-total, #search-count { color: var(--muted); }
+#page-total { min-width: 36px; }
+#toolbar button { padding-inline: 8px; }
 
 body.mode-html .pdf-only,
 body.mode-none .pdf-only { display: none; }
@@ -229,9 +231,14 @@ body.dragging #viewer::after {
 .page .hl-layer { position: absolute; inset: 0; pointer-events: none; }
 .page .hl-layer .hl { position: absolute; mix-blend-mode: multiply; opacity: 0.55; border-radius: 2px; }
 .page .hl-layer .hl.note { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45); }
+.page .hl-layer .note-mark {
+  position: absolute; z-index: 5; translate: -4px -70%; width: 18px; height: 18px; border-radius: 4px;
+  display: grid; place-items: center; font-size: 12px; color: #1c1e22; pointer-events: auto; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); user-select: none;
+}
 #sel-bar, #hl-pop {
   position: fixed; z-index: 20; display: flex; gap: 6px; align-items: center;
-  padding: 6px 8px; border-radius: 10px; background: var(--panel, #fff); color: inherit;
+  padding: 6px 8px; border-radius: 10px; background: var(--bar); color: var(--fg);
   border: 1px solid var(--border, rgba(128, 128, 128, 0.4)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
 }
 #sel-bar[hidden], #hl-pop[hidden] { display: none; }
@@ -242,3 +249,14 @@ body.dragging #viewer::after {
 .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid rgba(0, 0, 0, 0.25); cursor: pointer; }
 .swatch.on { border-color: currentColor; }
 #sel-bar button.note-btn { font-size: 12px; padding: 3px 8px; }
+
+/* ---- dessin */
+.page .ink-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; z-index: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+body.drawing .page { cursor: crosshair; touch-action: none; }
+body.drawing .page .textLayer, body.drawing .page .hl-layer .note-mark { pointer-events: none; user-select: none; }
+#draw-bar {
+  position: fixed; z-index: 15; bottom: 18px; left: 50%; translate: -50% 0; display: flex; gap: 6px; align-items: center;
+  padding: 6px 10px; border-radius: 12px; background: var(--bar); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); white-space: nowrap;
+}
+#draw-bar button.tool { font-size: 12px; padding: 3px 8px; }
+#draw-bar button.swatch[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }

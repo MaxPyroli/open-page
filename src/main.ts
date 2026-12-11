@@ -1,6 +1,8 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
-import { initAnnotate, makeHlLayer, resetForDocument, updateTitle, saveDoc, dirty } from "./annotate";
+import { initDraw, makeInkLayer, redrawInk, setDrawing } from "./draw";
+import { extractHighlights } from "./highlights";
+import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty } from "./annotate";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getVersion } from "@tauri-apps/api/app";
 import * as pdfjs from "pdfjs-dist";
@@ -55,6 +57,7 @@ function showError(msg: string) {
 }
 
 function setMode(mode: "none" | "pdf" | "html") {
+  if (mode !== "pdf") setDrawing(false);
   document.body.classList.remove("mode-none", "mode-pdf", "mode-html");
   document.body.classList.add(`mode-${mode}`);
   els.welcome.hidden = mode !== "none";
@@ -106,7 +109,7 @@ renderRecent();
 
 async function openPath(path: string) {
   const lower = path.toLowerCase();
-  if (dirty && !(await ask("Des surlignages ne sont pas enregistrés. Ouvrir un autre fichier quand même ?", { title: "Open Page", kind: "warning", okLabel: "Ouvrir", cancelLabel: "Annuler" }))) return;
+  if (dirty && !(await ask("Des annotations ne sont pas enregistrées. Ouvrir un autre fichier quand même ?", { title: "Open Page", kind: "warning", okLabel: "Ouvrir", cancelLabel: "Annuler" }))) return;
   try {
     if (lower.endsWith(".pdf")) {
       await openPdf(path);
@@ -172,13 +175,17 @@ applyScripts(false);
 async function openPdf(path: string) {
   const myLoad = ++loadId;
   const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_file", { path }));
+  // Les surlignages déjà enregistrés par Open Page redeviennent modifiables.
+  // Si pdf-lib ne sait pas lire le fichier (chiffré, abîmé), on l'affiche tel quel.
+  const own = await extractHighlights(bytes).catch(() => ({ bytes, found: [] }));
   const task = pdfjs.getDocument({
-    data: bytes.slice(), // pdf.js détache son buffer : on garde le nôtre pour l'enregistrement
+    data: own.bytes.slice(), // pdf.js détache son buffer : on garde le nôtre pour l'enregistrement
     cMapUrl: "/cmaps/",
     cMapPacked: true,
     standardFontDataUrl: "/standard_fonts/",
   });
   const doc = await task.promise;
+  const saved = await fromStored(doc, own.found);
   if (myLoad !== loadId) {
     void task.destroy();
     return;
@@ -186,7 +193,7 @@ async function openPdf(path: string) {
 
   closePdf();
   els.frame.removeAttribute("src");
-  resetForDocument(bytes, path);
+  resetForDocument(own.bytes, path, saved.marks, saved.ink);
   pdf = doc;
   pdfTask = task;
   setMode("pdf");
@@ -263,24 +270,37 @@ function computeFitScale() {
   return Math.max(0.1, (els.viewer.clientWidth - 32) / maxW);
 }
 
-interface Anchor { cx: number; cy: number; vx: number; vy: number }
+interface Anchor { vx: number; vy: number }
+
+/** Repère le point sous l'ancre par rapport à sa page : les marges, elles, ne changent pas d'échelle. */
+function spotAt({ vx, vy }: Anchor) {
+  const vr = els.viewer.getBoundingClientRect();
+  const x = vr.left + vx;
+  const y = vr.top + vy;
+  const v = views.find((p) => p.el.getBoundingClientRect().bottom >= y) ?? views[views.length - 1];
+  if (!v) return null;
+  const r = v.el.getBoundingClientRect();
+  return { el: v.el, x, y, fx: (x - r.left) / r.width, fy: (y - r.top) / r.height };
+}
 
 /** Change l'échelle. Avec `anchor`, le point sous le curseur reste en place. */
 function applyScale(next: number, anchor?: Anchor, forcePage?: number) {
   const page = forcePage ?? currentPage();
-  const old = scale;
+  const spot = anchor ? spotAt(anchor) : null;
   scale = Math.min(5, Math.max(0.1, next));
   els.zoomLabel.textContent = `${Math.round(scale * 100)} %`;
   els.pages.style.setProperty("--total-scale-factor", String(scale));
   els.pages.style.setProperty("--scale-factor", String(scale));
   for (const v of views) {
-    cancelRender(v);
+    stopRender(v); // l'ancienne image reste affichée jusqu'à ce que la nette soit prête
     sizePage(v);
+    v.el.querySelector(".hl-layer")?.replaceWith(makeHlLayer(v.index));
   }
-  if (anchor) {
-    const r = scale / old;
-    els.viewer.scrollLeft = anchor.cx * r - anchor.vx;
-    els.viewer.scrollTop = anchor.cy * r - anchor.vy;
+  redrawInk();
+  if (spot) {
+    const r = spot.el.getBoundingClientRect();
+    els.viewer.scrollLeft += r.left + spot.fx * r.width - spot.x;
+    els.viewer.scrollTop += r.top + spot.fy * r.height - spot.y;
   } else {
     views[page - 1]?.el.scrollIntoView({ block: "start" });
   }
@@ -305,7 +325,7 @@ function zoomAt(factor: number, clientX: number, clientY: number, immediate = fa
     const vy = clientY - vr.top;
     const cx = els.viewer.scrollLeft + vx;
     const cy = els.viewer.scrollTop + vy;
-    pinch = { factor: 1, anchor: { cx, cy, vx, vy }, timer: 0 };
+    pinch = { factor: 1, anchor: { vx, vy }, timer: 0 };
     els.pages.style.transformOrigin = `${cx - els.pages.offsetLeft}px ${cy - els.pages.offsetTop}px`;
   }
   pinch.factor = Math.min(5 / scale, Math.max(0.1 / scale, pinch.factor * factor));
@@ -343,12 +363,18 @@ function onIntersect(entries: IntersectionObserverEntry[]) {
   }
 }
 
-function cancelRender(v: PageView) {
+/** Interrompt le rendu en cours en gardant l'image affichée (elle s'étire à la nouvelle taille). */
+function stopRender(v: PageView) {
   v.renderToken++;
   v.renderTask?.cancel();
   v.renderTask = null;
-  if (v.rendered || v.el.firstChild) v.el.replaceChildren();
   v.rendered = false;
+}
+
+/** Page sortie de la zone visible : on libère son contenu. */
+function cancelRender(v: PageView) {
+  stopRender(v);
+  v.el.replaceChildren();
 }
 
 async function renderPage(v: PageView) {
@@ -377,9 +403,10 @@ async function renderPage(v: PageView) {
     await task.promise;
     if (token !== v.renderToken) return;
 
+    // Échange d'un seul coup : l'ancienne image reste visible jusqu'ici.
     const textDiv = document.createElement("div");
     textDiv.className = "textLayer";
-    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv);
+    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv, makeInkLayer(v.index));
     const textLayer = new pdfjs.TextLayer({
       textContentSource: v.page.streamTextContent(),
       container: textDiv,
@@ -578,6 +605,9 @@ els.viewer.addEventListener("wheel", (e) => {
   zoomAt(Math.exp(-e.deltaY * unit * 0.0025), e.clientX, e.clientY);
 }, { passive: false });
 
+// La webview a son propre zoom (nécessaire pour recevoir le pincement du trackpad) : on le neutralise.
+window.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
 // Pincement tactile à deux doigts.
 let lastPinchDist = 0;
 const touchDist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -644,6 +674,13 @@ window.addEventListener("DOMContentLoaded", async () => {
 });
 
 // ---------------------------------------------------------------- annotations
+
+initDraw({
+  viewer: els.viewer,
+  getScale: () => scale,
+  pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
+  markDirty: () => setDirty(true),
+});
 
 initAnnotate({
   viewer: els.viewer,

@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask, save } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
-import { COLORS, writeHighlights, type Highlight, type Rect } from "./highlights";
+import { COLORS, writeHighlights, type Highlight, type Rect, type Stored } from "./highlights";
+import { drawing, resetStrokes, strokes, type Stroke } from "./draw";
 
 /** Ce que le lecteur expose à la couche d'annotation. */
 export interface Host {
@@ -41,19 +42,46 @@ export async function updateTitle(name?: string) {
   if (name !== undefined) docName = name;
   if (docName) await getCurrentWindow().setTitle(`${dirty ? "• " : ""}${docName} – Open Page`);
 }
-function setDirty(d: boolean) {
+export function setDirty(d: boolean) {
   dirty = d;
   void updateTitle();
 }
 export function markSaved() { dirty = false; }
 
 /** Appelé à chaque ouverture d'un PDF. */
-export function resetForDocument(bytes: Uint8Array, path: string) {
+export function resetForDocument(bytes: Uint8Array, path: string, saved: Highlight[] = [], ink: Stroke[] = []) {
   pdfBytes = bytes;
   pdfPath = path;
-  highlights = [];
+  highlights = saved;
+  resetStrokes(ink);
   dirty = false;
   hideEditors();
+}
+
+/** Convertit les surlignages relus dans le PDF vers l'espace d'affichage. */
+export async function fromStored(doc: PDFDocumentProxy, found: Stored[]): Promise<{ marks: Highlight[]; ink: Stroke[] }> {
+  const marks: Highlight[] = [];
+  const ink: Stroke[] = [];
+  for (const f of found) {
+    const vp = (await doc.getPage(f.page)).getViewport({ scale: 1 });
+    if (f.kind === "ink") {
+      for (const path of f.paths) {
+        const points: [number, number][] = [];
+        for (let i = 0; i + 2 <= path.length; i += 2) points.push(vp.convertToViewportPoint(path[i], path[i + 1]) as [number, number]);
+        ink.push({ id: crypto.randomUUID(), page: f.page, points, color: f.color, width: f.width });
+      }
+      continue;
+    }
+    const rects: Rect[] = [];
+    for (let i = 0; i + 8 <= f.quad.length; i += 8) {
+      const pts = [0, 2, 4, 6].map((j) => vp.convertToViewportPoint(f.quad[i + j], f.quad[i + j + 1]) as number[]);
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      rects.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+    }
+    marks.push({ id: crypto.randomUUID(), page: f.page, rects, color: f.color, note: f.note });
+  }
+  return { marks, ink };
 }
 
 export function hideEditors() {
@@ -87,6 +115,16 @@ export function makeHlLayer(page: number): HTMLElement {
       d.className = "hl" + (h.note.trim() ? " note" : "");
       d.style.cssText = `left:${r.x * scale}px;top:${r.y * scale}px;width:${r.w * scale}px;height:${r.h * scale}px;background:${h.color}`;
       layer.appendChild(d);
+    }
+    const last = h.rects[h.rects.length - 1];
+    if (h.note.trim() && last) {
+      const m = document.createElement("div");
+      m.className = "note-mark";
+      m.dataset.hl = h.id;
+      m.title = h.note;
+      m.textContent = "✎";
+      m.style.cssText = `left:${(last.x + last.w) * scale}px;top:${last.y * scale}px;background:${h.color}`;
+      layer.appendChild(m);
     }
   }
   return layer;
@@ -182,7 +220,7 @@ function openEditor(h: Highlight, x: number, y: number) {
 export async function saveDoc(asCopy: boolean) {
   const doc = host.getPdf();
   if (!doc || !pdfBytes || !pdfPath) return;
-  if (!asCopy && !highlights.length) { host.showError("Aucun surlignage à enregistrer."); return; }
+  if (!asCopy && !dirty && !highlights.length && !strokes.length) { host.showError("Aucune annotation à enregistrer."); return; }
   let target = pdfPath;
   if (asCopy) {
     const sep = pdfPath.includes("\\") ? "\\" : "/";
@@ -200,8 +238,8 @@ export async function saveDoc(asCopy: boolean) {
   }
   try {
     const vps = new Map<number, ReturnType<PDFPageProxy["getViewport"]>>();
-    for (const n of new Set(highlights.map((h) => h.page))) vps.set(n, (await doc.getPage(n)).getViewport({ scale: 1 }));
-    const out = await writeHighlights(pdfBytes, highlights, (p, x, y) => vps.get(p)!.convertToPdfPoint(x, y) as [number, number]);
+    for (const n of new Set([...highlights, ...strokes].map((h) => h.page))) vps.set(n, (await doc.getPage(n)).getViewport({ scale: 1 }));
+    const out = await writeHighlights(pdfBytes, highlights, (p, x, y) => vps.get(p)!.convertToPdfPoint(x, y) as [number, number], strokes);
     await invoke("write_file", out, { headers: { path: encodeURIComponent(target) } });
     const top = host.viewer.scrollTop;
     dirty = false;
@@ -228,6 +266,7 @@ export function initAnnotate(h: Host) {
     host.redraw();
   });
   host.viewer.addEventListener("pointerup", (e) => {
+    if (drawing) return;
     window.setTimeout(() => {
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed) { onSelectionEnd(); return; }
@@ -239,7 +278,8 @@ export function initAnnotate(h: Host) {
       const px = (e.clientX - pr.left) / s;
       const py = (e.clientY - pr.top) / s;
       const n = Number(pageEl.dataset.page);
-      const hit = highlights.find((x) => x.page === n && x.rects.some((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h));
+      const mark = (e.target as Element).closest(".note-mark") as HTMLElement | null;
+      const hit = highlights.find((x) => x.id === mark?.dataset.hl) ?? highlights.find((x) => x.page === n && x.rects.some((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h));
       if (hit) openEditor(hit, e.clientX, e.clientY + 10);
     }, 0);
   });

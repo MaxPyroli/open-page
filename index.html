@@ -27,12 +27,13 @@
       </div>
       <span class="spacer"></span>
       <div class="group pdf-only" id="search-group">
-        <input id="search-input" type="search" placeholder="Rechercher (Ctrl+F)" />
+        <input id="search-input" type="search" placeholder="Rechercher" title="Rechercher (Ctrl+F)" />
         <span id="search-count"></span>
         <button id="btn-search-prev" title="Résultat précédent">↑</button>
         <button id="btn-search-next" title="Résultat suivant">↓</button>
       </div>
-      <button id="btn-save" class="pdf-only" title="Enregistrer les surlignages dans le fichier (Ctrl+S)">Enregistrer</button>
+      <button id="btn-draw" class="pdf-only" aria-pressed="false" title="Dessiner à main levée (Échap pour quitter)">Dessin</button>
+      <button id="btn-save" class="pdf-only" title="Enregistrer les annotations dans le fichier (Ctrl+S)">Enregistrer</button>
       <button id="btn-saveas" class="pdf-only" title="Enregistrer une copie annotée (Ctrl+Maj+S)">Copie…</button>
       <button id="btn-scripts" class="html-only" title="Autoriser ou bloquer les scripts de la page HTML (bloqués par défaut)">Scripts : Non</button>
       <button id="btn-theme" title="Changer de thème : automatique (système), clair ou sombre">Thème : Auto</button>
@@ -57,6 +58,7 @@
       <iframe id="html-frame" hidden sandbox="allow-same-origin" title="Document HTML"></iframe>
     </main>
 
+    <div id="draw-bar" hidden role="toolbar" aria-label="Outils de dessin"></div>
     <div id="sel-bar" hidden role="toolbar" aria-label="Surligner la sélection"></div>
     <div id="hl-pop" hidden>
       <textarea id="hl-note" rows="3" placeholder="Ajouter une note…"></textarea>

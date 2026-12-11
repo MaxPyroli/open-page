@@ -1,4 +1,5 @@
-import { PDFDocument, PDFHexString } from "pdf-lib";
+import type { Stroke } from "./draw";
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString } from "pdf-lib";
 
 /** Rectangle en unités de page à l'échelle 1, origine en haut à gauche (espace d'affichage). */
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -22,8 +23,8 @@ function rgb(hex: string): [number, number, number] {
 }
 
 /** Écrit les surlignages comme annotations PDF standard (/Highlight) et renvoie le nouveau PDF. */
-export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPdf: ToPdf): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPdf: ToPdf, ink: Stroke[] = []): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(bytes); // un PDF chiffré est refusé plutôt qu'abîmé
   for (const h of list) {
     const page = doc.getPages()[h.page - 1];
     if (!page || !h.rects.length) continue;
@@ -53,5 +54,74 @@ export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPd
     const ref = doc.context.register(doc.context.obj(fields as Parameters<typeof doc.context.obj>[0]));
     page.node.addAnnot(ref);
   }
+  for (const s of ink) writeStroke(doc, s, toPdf);
   return doc.save();
+}
+
+/** Trait à main levée : annotation /Ink, avec son apparence pour les lecteurs qui n'en génèrent pas. */
+function writeStroke(doc: PDFDocument, s: Stroke, toPdf: ToPdf) {
+  const page = doc.getPages()[s.page - 1];
+  if (!page || !s.points.length) return;
+  const pts = (s.points.length === 1 ? [s.points[0], s.points[0]] : s.points).map(([x, y]) => toPdf(s.page, x, y));
+  const m = s.width / 2 + 1;
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const rect = [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m];
+  const c = rgb(s.color);
+  const path = pts.map(([x, y], i) => `${x.toFixed(2)} ${y.toFixed(2)} ${i ? "l" : "m"}`).join("\n");
+  const look = doc.context.flateStream(`${c.join(" ")} RG ${s.width} w 1 J 1 j\n${path}\nS`, { Type: "XObject", Subtype: "Form", BBox: rect, Resources: {} });
+  const ref = doc.context.register(doc.context.obj({
+    Type: "Annot",
+    Subtype: "Ink",
+    Rect: rect,
+    InkList: [pts.flat()],
+    C: c,
+    BS: { W: s.width },
+    F: 4,
+    T: PDFHexString.fromText("Open Page"),
+    AP: { N: doc.context.register(look) },
+  }));
+  page.node.addAnnot(ref);
+}
+
+/** Annotation relue dans un PDF, encore en coordonnées PDF. */
+export type Stored =
+  | { kind: "highlight"; page: number; quad: number[]; color: string; note: string }
+  | { kind: "ink"; page: number; paths: number[][]; color: string; width: number };
+
+/**
+ * Retire du PDF les surlignages et dessins écrits par Open Page et les renvoie à part, pour que l'appli
+ * les réaffiche et les laisse modifiables. Ceux des autres logiciels restent dans le PDF, intacts.
+ */
+export async function extractHighlights(bytes: Uint8Array): Promise<{ bytes: Uint8Array; found: Stored[] }> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const found: Stored[] = [];
+  const text = (v: unknown) => (v instanceof PDFString || v instanceof PDFHexString ? v.decodeText() : "");
+  const numbers = (a: PDFArray) => Array.from({ length: a.size() }, (_, i) => a.lookup(i, PDFNumber).asNumber());
+  doc.getPages().forEach((page, index) => {
+    const annots = page.node.Annots();
+    if (!annots) return;
+    const own: Stored[] = [];
+    for (let i = annots.size() - 1; i >= 0; i--) {
+      const a = annots.lookup(i);
+      if (!(a instanceof PDFDict) || text(a.lookup(PDFName.of("T"))) !== "Open Page") continue;
+      const subtype = a.get(PDFName.of("Subtype"));
+      const c = a.lookup(PDFName.of("C"));
+      const values = c instanceof PDFArray && c.size() === 3 ? numbers(c) : [1, 0.89, 0.3];
+      const color = "#" + values.map((n) => Math.round(n * 255).toString(16).padStart(2, "0")).join("");
+      const quad = a.lookup(PDFName.of("QuadPoints"));
+      const list = a.lookup(PDFName.of("InkList"));
+      if (subtype === PDFName.of("Highlight") && quad instanceof PDFArray) {
+        own.unshift({ kind: "highlight", page: index + 1, quad: numbers(quad), color, note: text(a.lookup(PDFName.of("Contents"))) });
+      } else if (subtype === PDFName.of("Ink") && list instanceof PDFArray) {
+        const border = a.lookup(PDFName.of("BS"));
+        const w = border instanceof PDFDict ? border.lookup(PDFName.of("W")) : undefined;
+        const paths = Array.from({ length: list.size() }, (_, j) => numbers(list.lookup(j, PDFArray)));
+        own.unshift({ kind: "ink", page: index + 1, paths, color, width: w instanceof PDFNumber ? w.asNumber() : 3 });
+      } else continue;
+      annots.remove(i);
+    }
+    found.push(...own);
+  });
+  return { bytes: found.length ? await doc.save() : bytes, found };
 }
