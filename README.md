@@ -1,7 +1,7 @@
 # Open Page
 
 Lis et annote des **PDF**, lis des fichiers **HTML** locaux.
-Application de bureau native (Tauri), légère, **hors ligne** : aucun fichier ne quitte ton ordinateur. **Sans pub, sans pistage.**
+Application de bureau native (Tauri), légère, **hors ligne** : aucun fichier ne quitte ton ordinateur.
 
 Cible principale : **Windows ARM64** (aussi Windows x64, macOS et Linux).
 
@@ -41,4 +41,4 @@ pdf-lib (édition de pages, à venir).
 
 ---
 
-© 2026 Paname Dev · Codé par Claude · contact@panamedev.fr
+© 2026 · Codé par Claude, pensé par Paname Dev · contact@panamedev.fr

@@ -639,19 +639,27 @@ const privacyFrame = $<HTMLIFrameElement>("privacy-frame");
 const aboutMain = $("about-main");
 const privacyBtn = $("btn-privacy");
 
-function showPrivacy(on: boolean) {
-  privacyFrame.hidden = !on;
-  aboutMain.hidden = on;
-  if (on) privacyFrame.src = "/confidentialite.html";
-  privacyBtn.textContent = on ? "Retour" : "Confidentialité";
+const licencesBtn = $("btn-licences");
+
+/** Affiche une page jointe à l'appli dans « À propos », ou revient à l'écran principal. */
+function showPage(page: "confidentialite" | "licences" | null) {
+  privacyFrame.hidden = !page;
+  aboutMain.hidden = Boolean(page);
+  if (page) {
+    privacyFrame.src = `/${page}.html`;
+    privacyFrame.title = page === "licences" ? "Licences" : "Confidentialité";
+  }
+  privacyBtn.textContent = page === "confidentialite" ? "Retour" : "Confidentialité";
+  licencesBtn.textContent = page === "licences" ? "Retour" : "Licences";
 }
 
 $("btn-about").addEventListener("click", async () => {
-  showPrivacy(false);
+  showPage(null);
   try { $("about-version").textContent = `Version ${await getVersion()}`; } catch { /* hors Tauri */ }
   about.showModal();
 });
-privacyBtn.addEventListener("click", () => showPrivacy(Boolean(privacyFrame.hidden)));
+privacyBtn.addEventListener("click", () => showPage(privacyBtn.textContent === "Retour" ? null : "confidentialite"));
+licencesBtn.addEventListener("click", () => showPage(licencesBtn.textContent === "Retour" ? null : "licences"));
 $("btn-about-close").addEventListener("click", () => about.close());
 about.addEventListener("click", (e) => { if (e.target === about) about.close(); });
 

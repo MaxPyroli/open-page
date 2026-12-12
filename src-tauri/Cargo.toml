@@ -1,7 +1,7 @@
 [package]
 name = "open-page"
 version = "0.1.0"
-description = "Open Page : lire et annoter des PDF, lire des pages HTML. Léger, hors ligne, sans pub ni pistage."
+description = "Open Page : lire et annoter des PDF, lire des pages HTML. Léger et hors ligne."
 authors = ["Paname Dev"]
 edition = "2024"
 
