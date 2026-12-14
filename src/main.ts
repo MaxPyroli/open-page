@@ -3,6 +3,8 @@ import { open, ask } from "@tauri-apps/plugin-dialog";
 import { initDraw, makeInkLayer, redrawInk, setDrawing } from "./draw";
 import { extractHighlights } from "./highlights";
 import { initSign, makeSigLayer, redrawSignatures } from "./sign";
+import { initTextBoxes, makeTextLayer, redrawTextBoxes, setTyping } from "./textbox";
+import { initForms, loadFields, makeFormLayer } from "./forms";
 import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty } from "./annotate";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -59,7 +61,10 @@ function showError(msg: string) {
 }
 
 function setMode(mode: "none" | "pdf" | "html") {
-  if (mode !== "pdf") setDrawing(false);
+  if (mode !== "pdf") {
+    setDrawing(false);
+    setTyping(false);
+  }
   document.body.classList.remove("mode-none", "mode-pdf", "mode-html");
   document.body.classList.add(`mode-${mode}`);
   els.welcome.hidden = mode !== "none";
@@ -205,7 +210,7 @@ async function openPdf(path: string, keepView = false) {
 
   closePdf();
   els.frame.removeAttribute("src");
-  resetForDocument(own.bytes, path, saved.marks, saved.ink, saved.signed);
+  resetForDocument(own.bytes, path, saved.marks, saved.ink, saved.signed, saved.texts);
   pdf = doc;
   pdfTask = task;
   setMode("pdf");
@@ -244,7 +249,7 @@ async function openPdf(path: string, keepView = false) {
     views.push(v);
     els.pages.appendChild(el);
     const canvas = kept?.pages[i - 1]?.canvas;
-    if (canvas) el.append(canvas, makeHlLayer(i), makeInkLayer(i), makeSigLayer(i));
+    if (canvas) el.append(canvas, makeHlLayer(i), makeInkLayer(i), makeTextLayer(i), makeSigLayer(i));
   }
   applyScale(kept ? kept.scale : computeFitScale(), undefined, 1); // pages encore sans hauteur : on force la page 1
   if (kept) {
@@ -317,8 +322,10 @@ function applyScale(next: number, anchor?: Anchor, forcePage?: number) {
     stopRender(v); // l'ancienne image reste affichée jusqu'à ce que la nette soit prête
     sizePage(v);
     v.el.querySelector(".hl-layer")?.replaceWith(makeHlLayer(v.index));
+    v.el.querySelector(".form-layer")?.replaceWith(makeFormLayer(v.index));
   }
   redrawInk();
+  redrawTextBoxes();
   redrawSignatures();
   if (spot) {
     const r = spot.el.getBoundingClientRect();
@@ -416,7 +423,12 @@ async function renderPage(v: PageView) {
     canvas.height = Math.floor(viewport.height * dpr);
     const ctx = canvas.getContext("2d")!;
 
+    // Les champs de formulaire sont affichés en HTML par-dessus : on ne les dessine pas deux fois.
+    const hasFields = await loadFields(v.index, v.page);
+    if (token !== v.renderToken) return;
+
     const task = v.page.render({
+      annotationMode: hasFields ? pdfjs.AnnotationMode.ENABLE_FORMS : pdfjs.AnnotationMode.ENABLE,
       canvas,
       canvasContext: ctx,
       viewport,
@@ -429,7 +441,7 @@ async function renderPage(v: PageView) {
     // Échange d'un seul coup : l'ancienne image reste visible jusqu'ici.
     const textDiv = document.createElement("div");
     textDiv.className = "textLayer";
-    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv, makeInkLayer(v.index), makeSigLayer(v.index));
+    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv, makeInkLayer(v.index), makeFormLayer(v.index), makeTextLayer(v.index), makeSigLayer(v.index));
     const textLayer = new pdfjs.TextLayer({
       textContentSource: v.page.streamTextContent(),
       container: textDiv,
@@ -717,13 +729,28 @@ initDraw({
   pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
   markDirty: () => setDirty(true),
 });
+$("btn-draw").addEventListener("click", () => setTyping(false));
 
 initSign({
   viewer: els.viewer,
   getScale: () => scale,
   pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
   markDirty: () => setDirty(true),
-  beforePlace: () => setDrawing(false),
+  beforePlace: () => { setDrawing(false); setTyping(false); },
+});
+
+initForms({
+  getScale: () => scale,
+  pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
+  markDirty: () => setDirty(true),
+});
+
+initTextBoxes({
+  viewer: els.viewer,
+  getScale: () => scale,
+  pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
+  markDirty: () => setDirty(true),
+  beforeAdd: () => setDrawing(false),
 });
 
 initAnnotate({

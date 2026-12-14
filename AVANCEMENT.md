@@ -16,7 +16,8 @@ Version publiée : **0.1.0**. « À publier » : fait dans le code, pas encore d
 | Annotations | Dessin à main levée | ✅ | 0.1.0 |
 | Annotations | Signature (dessinée ou image) | ✅ | À publier |
 | Annotations | Garder le zoom à l'enregistrement | ✅ | À publier |
-| Formulaires | Remplir les formulaires PDF | ⬜ | |
+| Formulaires | Remplir les champs des formulaires PDF | ✅ | À publier |
+| Formulaires | Ajouter du texte libre sur la page | ✅ | À publier |
 | Pages | Réorganiser, supprimer, pivoter | ⬜ | |
 | Pages | Fusionner et découper | ⬜ | |
 | Édition | Modifier le texte existant d'un PDF (piste : MuPDF WASM, licence AGPL) | 💡 | |

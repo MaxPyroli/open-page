@@ -1,6 +1,8 @@
 import type { Stroke } from "./draw";
 import type { Signature } from "./sign";
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFImage } from "pdf-lib";
+import type { TextBox } from "./textbox";
+import type { FieldValue } from "./forms";
+import { PDFArray, PDFCheckBox, PDFDict, PDFDocument, PDFDropdown, PDFHexString, PDFName, PDFNumber, PDFOptionList, PDFRadioGroup, PDFRef, PDFString, PDFTextField, StandardFonts, type PDFFont, type PDFImage } from "pdf-lib";
 
 /** Rectangle en unités de page à l'échelle 1, origine en haut à gauche (espace d'affichage). */
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -24,7 +26,7 @@ function rgb(hex: string): [number, number, number] {
 }
 
 /** Écrit les surlignages comme annotations PDF standard (/Highlight) et renvoie le nouveau PDF. */
-export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPdf: ToPdf, ink: Stroke[] = [], signatures: Signature[] = []): Promise<Uint8Array> {
+export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPdf: ToPdf, ink: Stroke[] = [], signatures: Signature[] = [], texts: TextBox[] = [], fields: Map<string, FieldValue> = new Map()): Promise<Uint8Array> {
   const doc = await PDFDocument.load(bytes); // un PDF chiffré est refusé plutôt qu'abîmé
   for (const h of list) {
     const page = doc.getPages()[h.page - 1];
@@ -61,6 +63,12 @@ export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPd
     let image = images.get(s.png);
     if (!image) images.set(s.png, (image = await doc.embedPng(s.png)));
     writeSignature(doc, s, image, toPdf);
+  }
+  const written = texts.filter((t) => t.text.trim());
+  if (written.length || fields.size) {
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (const t of written) writeText(doc, t, font, toPdf);
+    writeFields(doc, fields, font);
   }
   return doc.save();
 }
@@ -116,11 +124,104 @@ function writeSignature(doc: PDFDocument, s: Signature, image: PDFImage, toPdf: 
   page.node.addAnnot(ref);
 }
 
+/** La police standard des PDF couvre le français et les langues d'Europe de l'Ouest, pas les emojis. */
+function checkText(font: PDFFont, text: string) {
+  for (const c of text) {
+    if (c === "\n" || c === "\r") continue;
+    try { font.encodeText(c); } catch { throw new Error(`le caractère « ${c} » ne peut pas être écrit dans le PDF.`); }
+  }
+}
+
+/** Texte libre : annotation /FreeText avec son apparence. */
+function writeText(doc: PDFDocument, t: TextBox, font: PDFFont, toPdf: ToPdf) {
+  const page = doc.getPages()[t.page - 1];
+  if (!page) return;
+  const text = t.text.replace(/\t/g, "    ").replace(/\r/g, "").trimEnd();
+  checkText(font, text);
+  const lines = text.split("\n");
+  const w = Math.max(...lines.map((l) => font.widthOfTextAtSize(l, t.size))) + 4;
+  const h = lines.length * t.size * 1.2 + 2;
+  // Repère local de la zone (origine en bas à gauche), valable aussi sur une page pivotée.
+  const bl = toPdf(t.page, t.x, t.y + h);
+  const br = toPdf(t.page, t.x + w, t.y + h);
+  const tl = toPdf(t.page, t.x, t.y);
+  const matrix = [(br[0] - bl[0]) / w, (br[1] - bl[1]) / w, (tl[0] - bl[0]) / h, (tl[1] - bl[1]) / h, bl[0], bl[1]];
+  const xs = [bl[0], br[0], tl[0], br[0] + tl[0] - bl[0]];
+  const ys = [bl[1], br[1], tl[1], br[1] + tl[1] - bl[1]];
+  const rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const c = rgb(t.color).map((n) => n.toFixed(3)).join(" ");
+  // Mêmes marges que la zone de saisie à l'écran : 2 points à gauche, première ligne de base à 0,95 corps.
+  const shown = lines.map((l, i) => `1 0 0 1 2 ${(h - 1 - t.size * (0.95 + i * 1.2)).toFixed(2)} Tm ${font.encodeText(l).toString()} Tj`).join("\n");
+  const look = doc.context.flateStream(`q ${matrix.map((n) => n.toFixed(4)).join(" ")} cm BT /F ${t.size} Tf ${c} rg\n${shown}\nET Q`, { Type: "XObject", Subtype: "Form", BBox: rect, Resources: { Font: { F: font.ref } } });
+  const ref = doc.context.register(doc.context.obj({
+    Type: "Annot",
+    Subtype: "FreeText",
+    Rect: rect,
+    F: 4,
+    T: PDFHexString.fromText("Open Page"),
+    Contents: PDFHexString.fromText(text),
+    DA: PDFString.of(`${c} rg /Helv ${t.size} Tf`),
+    AP: { N: doc.context.register(look) },
+    OPTopLeft: tl,
+    OPSize: t.size,
+    C: [],
+    OPColor: rgb(t.color),
+  }));
+  page.node.addAnnot(ref);
+}
+
+/** Un champ sur plusieurs lignes en taille « automatique » serait écrit en caractères géants : on fixe 11 points. */
+function fixFontSize(field: PDFTextField) {
+  // Le corps peut être réglé sur le champ ou sur chacune de ses zones ; absent ou 0 veut dire « automatique ».
+  const targets = [field.acroField, ...field.acroField.getWidgets()];
+  if (targets.some((t) => Number(t.getDefaultAppearance()?.match(/([\d.]+)\s+Tf/)?.[1] ?? 0) > 0)) return;
+  for (const t of targets) {
+    const look = t.getDefaultAppearance() ?? "0 g";
+    t.setDefaultAppearance(/\sTf/.test(look) ? look.replace(/[\d.]+(\s+Tf)/, "11$1") : `${look}\n/Helv 11 Tf`);
+  }
+}
+
+/** Valeurs saisies dans les champs du formulaire. */
+function writeFields(doc: PDFDocument, fields: Map<string, FieldValue>, font: PDFFont) {
+  if (!fields.size) return;
+  const form = doc.getForm();
+  for (const [name, { value }] of fields) {
+    const field = form.getFieldMaybe(name);
+    if (!field) continue;
+    if (field instanceof PDFTextField) {
+      checkText(font, String(value));
+      if (field.isMultiline()) fixFontSize(field);
+      field.setText(String(value) || undefined);
+    } else if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
+      // Écrit directement l'état : marche aussi quand plusieurs cases d'un même champ ont des valeurs différentes.
+      // La valeur lue à l'écran est soit le nom de l'état coché, soit sa valeur d'export (liste /Opt).
+      const widgets = field.acroField.getWidgets();
+      const states = widgets.map((w) => w.getOnValue());
+      const exported = field.acroField.getExportValues()?.map((v) => v.decodeText()) ?? [];
+      const off = PDFName.of("Off");
+      const on = value === "Off" ? off : states.find((s) => s?.decodeText() === value) ?? states[exported.indexOf(String(value))] ?? off;
+      field.acroField.dict.set(PDFName.of("V"), on);
+      widgets.forEach((widget, i) => widget.setAppearanceState(states[i] === on ? on : off));
+    } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
+      const chosen = [value].flat().filter(Boolean);
+      chosen.forEach((v) => checkText(font, v));
+      if (!chosen.length) field.clear();
+      else {
+        field.acroField.dict.set(PDFName.of("V"), chosen.length === 1 ? PDFHexString.fromText(chosen[0]) : doc.context.obj(chosen.map((v) => PDFHexString.fromText(v))));
+        field.acroField.dict.delete(PDFName.of("I"));
+        form.markFieldAsDirty(field.ref);
+      }
+    }
+  }
+  form.updateFieldAppearances(font);
+}
+
 /** Annotation relue dans un PDF, encore en coordonnées PDF. */
 export type Stored =
   | { kind: "highlight"; page: number; quad: number[]; color: string; note: string }
   | { kind: "ink"; page: number; paths: number[][]; color: string; width: number }
-  | { kind: "signature"; page: number; corners: number[]; png: string };
+  | { kind: "signature"; page: number; corners: number[]; png: string }
+  | { kind: "text"; page: number; topLeft: number[]; size: number; color: string; text: string };
 
 /** Supprime les objets d'une annotation retirée : sinon le fichier grossit à chaque enregistrement. */
 function discard(doc: PDFDocument, ref: unknown, annot: PDFDict) {
@@ -144,7 +245,7 @@ function discard(doc: PDFDocument, ref: unknown, annot: PDFDict) {
 }
 
 /**
- * Retire du PDF les surlignages, dessins et signatures écrits par Open Page et les renvoie à part, pour que l'appli
+ * Retire du PDF les surlignages, dessins, signatures et textes écrits par Open Page et les renvoie à part, pour que l'appli
  * les réaffiche et les laisse modifiables. Ceux des autres logiciels restent dans le PDF, intacts.
  */
 export async function extractHighlights(bytes: Uint8Array): Promise<{ bytes: Uint8Array; found: Stored[] }> {
@@ -177,6 +278,13 @@ export async function extractHighlights(bytes: Uint8Array): Promise<{ bytes: Uin
         const png = text(a.lookup(PDFName.of("OPImage")));
         if (!(corners instanceof PDFArray) || !png.startsWith("data:image/png;base64,")) continue;
         own.unshift({ kind: "signature", page: index + 1, corners: numbers(corners), png });
+      } else if (subtype === PDFName.of("FreeText")) {
+        const topLeft = a.lookup(PDFName.of("OPTopLeft"));
+        const size = a.lookup(PDFName.of("OPSize"));
+        const tint = a.lookup(PDFName.of("OPColor"));
+        if (!(topLeft instanceof PDFArray) || !(size instanceof PDFNumber)) continue;
+        const hex = tint instanceof PDFArray ? "#" + numbers(tint).map((n) => Math.round(n * 255).toString(16).padStart(2, "0")).join("") : "#1c1e22";
+        own.unshift({ kind: "text", page: index + 1, topLeft: numbers(topLeft), size: size.asNumber(), color: hex, text: text(a.lookup(PDFName.of("Contents"))) });
       } else continue;
       discard(doc, annots.get(i), a);
       annots.remove(i);

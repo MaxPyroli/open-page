@@ -6,6 +6,8 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { COLORS, writeHighlights, type Highlight, type Rect, type Stored } from "./highlights";
 import { drawing, resetStrokes, strokes, type Stroke } from "./draw";
 import { resetSignatures, signatures, type Signature } from "./sign";
+import { resetTextBoxes, textBoxes, typing, type TextBox } from "./textbox";
+import { fieldChanges, resetForms } from "./forms";
 
 /** Ce que le lecteur expose à la couche d'annotation. */
 export interface Host {
@@ -50,26 +52,34 @@ export function setDirty(d: boolean) {
 export function markSaved() { dirty = false; }
 
 /** Appelé à chaque ouverture d'un PDF. */
-export function resetForDocument(bytes: Uint8Array, path: string, saved: Highlight[] = [], ink: Stroke[] = [], signed: Signature[] = []) {
+export function resetForDocument(bytes: Uint8Array, path: string, saved: Highlight[] = [], ink: Stroke[] = [], signed: Signature[] = [], texts: TextBox[] = []) {
   pdfBytes = bytes;
   pdfPath = path;
   highlights = saved;
   resetStrokes(ink);
   resetSignatures(signed);
+  resetTextBoxes(texts);
+  resetForms();
   dirty = false;
   hideEditors();
 }
 
 /** Convertit les surlignages relus dans le PDF vers l'espace d'affichage. */
-export async function fromStored(doc: PDFDocumentProxy, found: Stored[]): Promise<{ marks: Highlight[]; ink: Stroke[]; signed: Signature[] }> {
+export async function fromStored(doc: PDFDocumentProxy, found: Stored[]): Promise<{ marks: Highlight[]; ink: Stroke[]; signed: Signature[]; texts: TextBox[] }> {
   const marks: Highlight[] = [];
   const ink: Stroke[] = [];
   const signed: Signature[] = [];
+  const texts: TextBox[] = [];
   for (const f of found) {
     const vp = (await doc.getPage(f.page)).getViewport({ scale: 1 });
     if (f.kind === "signature") {
       const [bl, br, tl] = [0, 2, 4].map((i) => vp.convertToViewportPoint(f.corners[i], f.corners[i + 1]) as number[]);
       signed.push({ id: crypto.randomUUID(), page: f.page, x: tl[0], y: tl[1], w: Math.hypot(br[0] - bl[0], br[1] - bl[1]), h: Math.hypot(tl[0] - bl[0], tl[1] - bl[1]), png: f.png });
+      continue;
+    }
+    if (f.kind === "text") {
+      const [x, y] = vp.convertToViewportPoint(f.topLeft[0], f.topLeft[1]) as number[];
+      texts.push({ id: crypto.randomUUID(), page: f.page, x, y, size: f.size, color: f.color, text: f.text });
       continue;
     }
     if (f.kind === "ink") {
@@ -89,7 +99,7 @@ export async function fromStored(doc: PDFDocumentProxy, found: Stored[]): Promis
     }
     marks.push({ id: crypto.randomUUID(), page: f.page, rects, color: f.color, note: f.note });
   }
-  return { marks, ink, signed };
+  return { marks, ink, signed, texts };
 }
 
 export function hideEditors() {
@@ -228,7 +238,7 @@ function openEditor(h: Highlight, x: number, y: number) {
 export async function saveDoc(asCopy: boolean) {
   const doc = host.getPdf();
   if (!doc || !pdfBytes || !pdfPath) return;
-  if (!asCopy && !dirty && !highlights.length && !strokes.length && !signatures.length) { host.showError("Aucune annotation à enregistrer."); return; }
+  if (!asCopy && !dirty && !highlights.length && !strokes.length && !signatures.length && !textBoxes.length) { host.showError("Aucune annotation à enregistrer."); return; }
   let target = pdfPath;
   if (asCopy) {
     const sep = pdfPath.includes("\\") ? "\\" : "/";
@@ -246,8 +256,8 @@ export async function saveDoc(asCopy: boolean) {
   }
   try {
     const vps = new Map<number, ReturnType<PDFPageProxy["getViewport"]>>();
-    for (const n of new Set([...highlights, ...strokes, ...signatures].map((h) => h.page))) vps.set(n, (await doc.getPage(n)).getViewport({ scale: 1 }));
-    const out = await writeHighlights(pdfBytes, highlights, (p, x, y) => vps.get(p)!.convertToPdfPoint(x, y) as [number, number], strokes, signatures);
+    for (const n of new Set([...highlights, ...strokes, ...signatures, ...textBoxes].map((h) => h.page))) vps.set(n, (await doc.getPage(n)).getViewport({ scale: 1 }));
+    const out = await writeHighlights(pdfBytes, highlights, (p, x, y) => vps.get(p)!.convertToPdfPoint(x, y) as [number, number], strokes, signatures, textBoxes, fieldChanges);
     await invoke("write_file", out, { headers: { path: encodeURIComponent(target) } });
     dirty = false;
     await host.open(target, true); // recharge : les annotations sont désormais dans le PDF
@@ -272,7 +282,7 @@ export function initAnnotate(h: Host) {
     host.redraw();
   });
   host.viewer.addEventListener("pointerup", (e) => {
-    if (drawing || (e.target as Element).closest?.(".sig")) return;
+    if (drawing || typing || (e.target as Element).closest?.(".sig, .textbox, .form-field")) return;
     window.setTimeout(() => {
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed) { onSelectionEnd(); return; }

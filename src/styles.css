@@ -55,7 +55,7 @@ body { display: flex; flex-direction: column; }
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 6px 8px;
   background: var(--bar);
   border-bottom: 1px solid var(--border);
@@ -81,7 +81,7 @@ button[aria-pressed="true"] { background: var(--accent); color: #fff; border-col
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 #page-input { width: 56px; text-align: center; }
-#search-input { width: 112px; min-width: 70px; flex-shrink: 1; }
+#search-input { width: 100px; min-width: 70px; flex-shrink: 1; padding-inline: 6px; }
 #zoom-label { min-width: 52px; text-align: center; }
 #page-total, #search-count { color: var(--muted); }
 #page-total { min-width: 36px; }
@@ -254,11 +254,13 @@ body.dragging #viewer::after {
 .page .ink-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; z-index: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 body.drawing .page { cursor: crosshair; touch-action: none; }
 body.drawing .page .textLayer, body.drawing .page .hl-layer .note-mark { pointer-events: none; user-select: none; }
-#draw-bar {
+#draw-bar, #text-bar {
   position: fixed; z-index: 15; bottom: 18px; left: 50%; translate: -50% 0; display: flex; gap: 6px; align-items: center;
   padding: 6px 10px; border-radius: 12px; background: var(--bar); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); white-space: nowrap;
 }
-#draw-bar button.tool { font-size: 12px; padding: 3px 8px; }
+#text-bar .sep { width: 1px; height: 20px; background: var(--border); }
+#text-bar button.swatch[aria-pressed="true"] { outline: 2px solid var(--accent); }
+#draw-bar button.tool, #text-bar button.tool { font-size: 12px; padding: 3px 8px; }
 #draw-bar button.swatch[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
 
 /* ---- signature */
@@ -286,3 +288,27 @@ img.sign-paper { object-fit: contain; padding: 16px; }
 #sign-msg:empty { display: none; }
 dialog#sign .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 dialog#sign > p { margin: 14px 0 0; }
+
+/* ---- formulaires */
+.page .form-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.page .form-field { position: absolute; pointer-events: auto; margin: 0; padding: 0 2px; border-radius: 2px; border: 1px solid rgba(10, 140, 169, 0.55); background: rgba(10, 140, 169, 0.09); color: #000; font-family: Helvetica, Arial, sans-serif; line-height: 1.2; color-scheme: light; }
+.page textarea.form-field { resize: none; padding: 2px; }
+.page .form-field:focus { background: #fff; outline: 2px solid #0a8ca9; outline-offset: 0; }
+.page .form-field:disabled { border-color: transparent; background: transparent; }
+.page input.form-field[type="checkbox"] { appearance: none; padding: 0; cursor: pointer; display: grid; place-content: center; }
+.page input.form-field[type="checkbox"].radio { border-radius: 50%; }
+.page input.form-field[type="checkbox"]:checked::after { content: "✓"; font-weight: 700; line-height: 1; }
+.page input.form-field[type="checkbox"].radio:checked::after { content: "●"; }
+body.drawing .page .form-field, body.typing .page .hl-layer .note-mark { pointer-events: none; }
+
+/* ---- texte libre */
+.page .textbox-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.page .textbox { position: absolute; display: flex; pointer-events: auto; }
+.page .textbox textarea { display: block; margin: 0; padding: 1px 2px; border: 0; outline: 1px dashed transparent; border-radius: 0; background: transparent; resize: none; overflow: hidden; white-space: pre; font-family: Helvetica, Arial, sans-serif; line-height: 1.2; min-width: 3em; color-scheme: light; }
+.page .textbox:hover textarea, .page .textbox textarea:focus { outline-color: #0a8ca9; }
+.page .textbox-move, .page .textbox-del { position: absolute; top: -20px; width: 20px; height: 20px; display: none; place-content: center; padding: 0; line-height: 1; font-size: 13px; border-radius: 50%; background: #0a8ca9; border: 0; color: #fff; }
+.page .textbox-move { left: -10px; cursor: move; touch-action: none; }
+.page .textbox-del { right: -10px; cursor: pointer; }
+.page .textbox:hover .textbox-move, .page .textbox:hover .textbox-del, .page .textbox:focus-within .textbox-move, .page .textbox:focus-within .textbox-del { display: grid; }
+body.typing .page { cursor: text; }
+body.drawing .page .textbox { pointer-events: none; }

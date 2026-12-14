@@ -33,6 +33,7 @@
         <button id="btn-search-next" title="Résultat suivant">↓</button>
       </div>
       <button id="btn-draw" class="pdf-only" aria-pressed="false" title="Dessiner à main levée (Échap pour quitter)">Dessin</button>
+      <button id="btn-text" class="pdf-only" aria-pressed="false" title="Écrire du texte sur la page (Échap pour quitter)">Texte</button>
       <button id="btn-sign" class="pdf-only" title="Poser ta signature sur la page">Signer</button>
       <button id="btn-save" class="pdf-only" title="Enregistrer les annotations dans le fichier (Ctrl+S)">Enregistrer</button>
       <button id="btn-saveas" class="pdf-only" title="Enregistrer une copie annotée (Ctrl+Maj+S)">Copie…</button>
@@ -60,6 +61,7 @@
     </main>
 
     <div id="draw-bar" hidden role="toolbar" aria-label="Outils de dessin"></div>
+    <div id="text-bar" hidden role="toolbar" aria-label="Style du texte"></div>
     <div id="sel-bar" hidden role="toolbar" aria-label="Surligner la sélection"></div>
     <div id="hl-pop" hidden>
       <textarea id="hl-note" rows="3" placeholder="Ajouter une note…"></textarea>

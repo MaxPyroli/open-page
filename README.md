@@ -13,7 +13,7 @@ Cible principale : **Windows ARM64** (aussi Windows x64, macOS et Linux).
 - [x] Ouvrir un fichier `.html` local (iframe isolée, ressources relatives du dossier)
 - [x] Annotations : surlignage, notes, dessin, signature
 - [ ] Pages : réorganiser, supprimer, fusionner, découper
-- [ ] Formulaires PDF
+- [x] Formulaires PDF et texte libre sur la page
 - Plus tard : modification du texte existant (piste : MuPDF WASM)
 
 Le tableau complet est dans [AVANCEMENT.md](AVANCEMENT.md). Le suivi détaillé est dans le projet « Liseuse PDF HTML » de Tool Proj (nom de travail du projet, avant le choix d'Open Page).
