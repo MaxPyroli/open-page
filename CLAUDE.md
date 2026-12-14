@@ -11,6 +11,7 @@ Appli de bureau (Tauri 2 + TypeScript/Vite) pour lire et annoter des PDF (pdf.js
 - Front : `src/main.ts` (lecteur, zoom, recherche, thème, à propos), `src/annotate.ts` (surlignage, notes, enregistrement), `src/draw.ts` (dessin à main levée), `src/sign.ts` (signature) et `src/highlights.ts` (écriture des annotations /Highlight dans le PDF avec pdf-lib), `src/styles.css`, `index.html`. `public/` : cmaps et polices pdf.js (hors ligne), `confidentialite.html`.
 - Rust : `src-tauri/src/lib.rs` (commandes `read_file`, `write_file`, `initial_file`, `allow_dir` pour le lecteur HTML via le protocole `asset:`).
 - Le suivi des tâches est dans Tool Proj, projet « Liseuse PDF HTML » (nom de travail).
+- Tableau d'avancement : `AVANCEMENT.md` ; le mettre à jour quand une fonction est finie ou publiée.
 - Icône : `branding/` (brouillons et PNG source) ; icônes générées avec `npx tauri icon`.
 
 ## Charte Paname Dev

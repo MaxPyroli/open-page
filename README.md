@@ -11,12 +11,12 @@ Cible principale : **Windows ARM64** (aussi Windows x64, macOS et Linux).
 - [x] Zoom (dont trackpad et tactile), navigation par page, recherche de texte, thème auto / clair / sombre
 - [x] Écran « À propos » et page de confidentialité
 - [x] Ouvrir un fichier `.html` local (iframe isolée, ressources relatives du dossier)
-- [ ] Annotations : surlignage, notes, dessin, signature
+- [x] Annotations : surlignage, notes, dessin, signature
 - [ ] Pages : réorganiser, supprimer, fusionner, découper
 - [ ] Formulaires PDF
 - Plus tard : modification du texte existant (piste : MuPDF WASM)
 
-Le suivi détaillé est dans le projet « Liseuse PDF HTML » de Tool Proj (nom de travail du projet, avant le choix d'Open Page).
+Le tableau complet est dans [AVANCEMENT.md](AVANCEMENT.md). Le suivi détaillé est dans le projet « Liseuse PDF HTML » de Tool Proj (nom de travail du projet, avant le choix d'Open Page).
 
 ## Développement
 

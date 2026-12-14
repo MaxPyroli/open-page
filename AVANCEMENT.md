@@ -1,0 +1,33 @@
+# Open Page : avancement
+
+Mis à jour le 14 décembre 2026. ✅ fait · ⬜ à faire · 💡 idée pour plus tard
+
+Version publiée : **0.1.0**. « À publier » : fait dans le code, pas encore dans une version à télécharger.
+
+| Domaine | Fonctionnalité | État | Version |
+|---|---|---|---|
+| Lecture | Ouvrir un PDF (bouton, glisser-déposer, double-clic) | ✅ | 0.1.0 |
+| Lecture | Zoom (boutons, trackpad, tactile), pages, recherche | ✅ | 0.1.0 |
+| Lecture | Thème auto, clair, sombre | ✅ | 0.1.0 |
+| Lecture | Documents récents | ✅ | 0.1.0 |
+| HTML | Ouvrir un fichier local, scripts au choix | ✅ | 0.1.0 |
+| HTML | Bloquer les ressources en ligne | ⬜ | |
+| Annotations | Surlignage et notes | ✅ | 0.1.0 |
+| Annotations | Dessin à main levée | ✅ | 0.1.0 |
+| Annotations | Signature (dessinée ou image) | ✅ | À publier |
+| Annotations | Garder le zoom à l'enregistrement | ✅ | À publier |
+| Formulaires | Remplir les formulaires PDF | ⬜ | |
+| Pages | Réorganiser, supprimer, pivoter | ⬜ | |
+| Pages | Fusionner et découper | ⬜ | |
+| Édition | Modifier le texte existant d'un PDF (piste : MuPDF WASM, licence AGPL) | 💡 | |
+| Distribution | Installeur personnalisé x64 et ARM64 | ✅ | 0.1.0 |
+| Distribution | Publication sur GitHub | ✅ | 0.1.0 |
+| Distribution | Page de confidentialité et licences dans l'appli | ✅ | 0.1.0 |
+
+## Autour de l'appli
+
+- ⬜ Tester une installation complète.
+- ⬜ Vérifier le rendu des annotations dans Edge ou Acrobat.
+- ⬜ Signer les installeurs (supprime « éditeur inconnu »).
+- ⬜ Choisir une licence pour le dépôt.
+- ⬜ Mettre sur le site les boutons de téléchargement et la page de confidentialité (depuis le dépôt showroom).
