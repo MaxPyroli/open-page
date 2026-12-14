@@ -2,7 +2,7 @@
 
 Mis à jour le 14 décembre 2026. ✅ fait · ⬜ à faire · 💡 idée pour plus tard
 
-Version publiée : **0.1.0**. « À publier » : fait dans le code, pas encore dans une version à télécharger.
+Version publiée : **0.2.0**. « À publier » : fait dans le code, pas encore dans une version à télécharger.
 
 | Domaine | Fonctionnalité | État | Version |
 |---|---|---|---|
@@ -14,10 +14,10 @@ Version publiée : **0.1.0**. « À publier » : fait dans le code, pas encore d
 | HTML | Bloquer les ressources en ligne | ⬜ | |
 | Annotations | Surlignage et notes | ✅ | 0.1.0 |
 | Annotations | Dessin à main levée | ✅ | 0.1.0 |
-| Annotations | Signature (dessinée ou image) | ✅ | À publier |
-| Annotations | Garder le zoom à l'enregistrement | ✅ | À publier |
-| Formulaires | Remplir les champs des formulaires PDF | ✅ | À publier |
-| Formulaires | Ajouter du texte libre sur la page | ✅ | À publier |
+| Annotations | Signature (dessinée ou image) | ✅ | 0.2.0 |
+| Annotations | Garder le zoom à l'enregistrement | ✅ | 0.2.0 |
+| Formulaires | Remplir les champs des formulaires PDF | ✅ | 0.2.0 |
+| Formulaires | Ajouter du texte libre sur la page | ✅ | 0.2.0 |
 | Pages | Réorganiser, supprimer, pivoter | ⬜ | |
 | Pages | Fusionner et découper | ⬜ | |
 | Édition | Modifier le texte existant d'un PDF (piste : MuPDF WASM, licence AGPL) | 💡 | |
