@@ -12,7 +12,7 @@ Cible principale : **Windows ARM64** (aussi Windows x64, macOS et Linux).
 - [x] Écran « À propos » et page de confidentialité
 - [x] Ouvrir un fichier `.html` local (iframe isolée, ressources relatives du dossier)
 - [x] Annotations : surlignage, notes, dessin, signature
-- [ ] Pages : réorganiser, supprimer, fusionner, découper
+- [x] Pages : réorganiser, pivoter, supprimer, fusionner, extraire
 - [x] Formulaires PDF et texte libre sur la page
 - Plus tard : modification du texte existant (piste : MuPDF WASM)
 
@@ -37,7 +37,7 @@ Windows ARM64 et x64 (artefacts téléchargeables depuis l'onglet Actions).
 ## Stack
 
 Tauri 2 (Rust + WebView du système) · TypeScript + Vite · pdf.js (affichage) ·
-pdf-lib (édition de pages, à venir).
+pdf-lib (écriture des PDF).
 
 ---
 

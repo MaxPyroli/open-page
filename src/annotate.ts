@@ -235,6 +235,20 @@ function openEditor(h: Highlight, x: number, y: number) {
   hlNote.focus();
 }
 
+/** Le PDF avec tout ce qui a été ajouté à l'écran. */
+async function annotatedBytes(doc: PDFDocumentProxy, bytes: Uint8Array) {
+  const vps = new Map<number, ReturnType<PDFPageProxy["getViewport"]>>();
+  for (const n of new Set([...highlights, ...strokes, ...signatures, ...textBoxes].map((h) => h.page))) vps.set(n, (await doc.getPage(n)).getViewport({ scale: 1 }));
+  return writeHighlights(bytes, highlights, (p, x, y) => vps.get(p)!.convertToPdfPoint(x, y) as [number, number], strokes, signatures, textBoxes, fieldChanges);
+}
+
+/** Pour l'écran « Pages » : le document ouvert tel qu'il serait enregistré. */
+export async function currentDocument() {
+  const doc = host.getPdf();
+  if (!doc || !pdfBytes || !pdfPath) return null;
+  return { bytes: await annotatedBytes(doc, pdfBytes), path: pdfPath };
+}
+
 export async function saveDoc(asCopy: boolean) {
   const doc = host.getPdf();
   if (!doc || !pdfBytes || !pdfPath) return;
@@ -255,9 +269,7 @@ export async function saveDoc(asCopy: boolean) {
     overwriteConfirmed.add(pdfPath);
   }
   try {
-    const vps = new Map<number, ReturnType<PDFPageProxy["getViewport"]>>();
-    for (const n of new Set([...highlights, ...strokes, ...signatures, ...textBoxes].map((h) => h.page))) vps.set(n, (await doc.getPage(n)).getViewport({ scale: 1 }));
-    const out = await writeHighlights(pdfBytes, highlights, (p, x, y) => vps.get(p)!.convertToPdfPoint(x, y) as [number, number], strokes, signatures, textBoxes, fieldChanges);
+    const out = await annotatedBytes(doc, pdfBytes);
     await invoke("write_file", out, { headers: { path: encodeURIComponent(target) } });
     dirty = false;
     await host.open(target, true); // recharge : les annotations sont désormais dans le PDF

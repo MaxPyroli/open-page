@@ -18,8 +18,8 @@ Version publiée : **0.2.0**. « À publier » : fait dans le code, pas encore d
 | Annotations | Garder le zoom à l'enregistrement | ✅ | 0.2.0 |
 | Formulaires | Remplir les champs des formulaires PDF | ✅ | 0.2.0 |
 | Formulaires | Ajouter du texte libre sur la page | ✅ | 0.2.0 |
-| Pages | Réorganiser, supprimer, pivoter | ⬜ | |
-| Pages | Fusionner et découper | ⬜ | |
+| Pages | Réorganiser, supprimer, pivoter | ✅ | À publier |
+| Pages | Fusionner et découper (extraire des pages) | ✅ | À publier |
 | Édition | Modifier le texte existant d'un PDF (piste : MuPDF WASM, licence AGPL) | 💡 | |
 | Distribution | Installeur personnalisé x64 et ARM64 | ✅ | 0.1.0 |
 | Distribution | Publication sur GitHub | ✅ | 0.1.0 |

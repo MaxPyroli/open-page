@@ -5,7 +5,8 @@ import { extractHighlights } from "./highlights";
 import { initSign, makeSigLayer, redrawSignatures } from "./sign";
 import { initTextBoxes, makeTextLayer, redrawTextBoxes, setTyping } from "./textbox";
 import { initForms, loadFields, makeFormLayer } from "./forms";
-import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty } from "./annotate";
+import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty, markSaved, currentDocument } from "./annotate";
+import { initOrganize } from "./organize";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
@@ -604,7 +605,7 @@ els.searchInput.addEventListener("keydown", (e) => {
 // Thème : Auto (suit le système) → Clair → Sombre. « Sombre » assombrit aussi les pages.
 type Theme = "auto" | "light" | "dark";
 const THEMES: Theme[] = ["auto", "light", "dark"];
-const THEME_LABEL: Record<Theme, string> = { auto: "Thème : Auto", light: "Thème : Clair", dark: "Thème : Sombre" };
+const THEME_LABEL: Record<Theme, string> = { auto: "◐ Auto", light: "◐ Clair", dark: "◐ Sombre" };
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 let theme: Theme = "auto";
 
@@ -623,6 +624,7 @@ els.theme.addEventListener("click", () => applyTheme(THEMES[(THEMES.indexOf(them
 systemDark.addEventListener("change", () => applyTheme(theme, false));
 
 window.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open]")) return; // une boîte ouverte garde le clavier
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === "s" && pdf) { e.preventDefault(); void saveDoc(e.shiftKey); }
   else if (mod && e.key.toLowerCase() === "o") { e.preventDefault(); void chooseFile(); }
@@ -751,6 +753,15 @@ initTextBoxes({
   pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
   markDirty: () => setDirty(true),
   beforeAdd: () => setDrawing(false),
+});
+
+initOrganize({
+  current: currentDocument,
+  saved: async (path) => {
+    markSaved(); // les annotations en cours sont dans le fichier écrit
+    await openPath(path);
+  },
+  showError,
 });
 
 initAnnotate({

@@ -312,3 +312,23 @@ body.drawing .page .form-field, body.typing .page .hl-layer .note-mark { pointer
 .page .textbox:hover .textbox-move, .page .textbox:hover .textbox-del, .page .textbox:focus-within .textbox-move, .page .textbox:focus-within .textbox-del { display: grid; }
 body.typing .page { cursor: text; }
 body.drawing .page .textbox { pointer-events: none; }
+
+/* ---- pages */
+dialog#organize { width: 94vw; height: 90vh; max-width: none; max-height: none; padding: 18px 20px; color: var(--fg); background: var(--bar); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35); }
+dialog#organize[open] { display: flex; flex-direction: column; gap: 10px; }
+dialog#organize::backdrop { background: rgba(0, 0, 0, 0.45); }
+dialog#organize header, dialog#organize footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+dialog#organize h2 { margin: 0 auto 0 0; font-size: 18px; }
+dialog#organize button:not(.thumb) { border-radius: 999px; }
+dialog#organize > p { margin: 0; }
+#organize-count { margin-right: auto; }
+#organize-grid { flex: 1; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; padding: 10px; background: var(--bg); border-radius: 12px; user-select: none; }
+#organize-grid.moving, #organize-grid.moving .thumb { cursor: grabbing; }
+.thumb { position: relative; width: 150px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 2px solid transparent; border-radius: 10px; touch-action: none; }
+.thumb.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.thumb.before::before, .thumb.after::after { content: ""; position: absolute; top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: var(--accent); }
+.thumb.before::before { left: -9px; }
+.thumb.after::after { right: -9px; }
+.thumb-sheet { width: 130px; height: 130px; display: grid; place-items: center; pointer-events: none; }
+.thumb-sheet canvas { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.thumb-label { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); pointer-events: none; }

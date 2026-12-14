@@ -32,14 +32,15 @@
         <button id="btn-search-prev" title="Résultat précédent">↑</button>
         <button id="btn-search-next" title="Résultat suivant">↓</button>
       </div>
+      <button id="btn-pages" class="pdf-only" title="Réorganiser, pivoter, supprimer, fusionner et extraire des pages">Pages</button>
       <button id="btn-draw" class="pdf-only" aria-pressed="false" title="Dessiner à main levée (Échap pour quitter)">Dessin</button>
       <button id="btn-text" class="pdf-only" aria-pressed="false" title="Écrire du texte sur la page (Échap pour quitter)">Texte</button>
       <button id="btn-sign" class="pdf-only" title="Poser ta signature sur la page">Signer</button>
       <button id="btn-save" class="pdf-only" title="Enregistrer les annotations dans le fichier (Ctrl+S)">Enregistrer</button>
       <button id="btn-saveas" class="pdf-only" title="Enregistrer une copie annotée (Ctrl+Maj+S)">Copie…</button>
       <button id="btn-scripts" class="html-only" title="Autoriser ou bloquer les scripts de la page HTML (bloqués par défaut)">Scripts : Non</button>
-      <button id="btn-theme" title="Changer de thème : automatique (système), clair ou sombre">Thème : Auto</button>
-      <button id="btn-about" title="À propos d'Open Page">À propos</button>
+      <button id="btn-theme" title="Changer de thème : automatique (système), clair ou sombre">◐ Auto</button>
+      <button id="btn-about" title="À propos d'Open Page" aria-label="À propos">?</button>
     </header>
 
     <main id="viewer">
@@ -91,6 +92,26 @@
         <input id="sign-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
       </div>
       <p class="muted">Gardée sur ton ordinateur. C'est une signature visuelle, pas une signature électronique certifiée.</p>
+    </dialog>
+
+    <dialog id="organize" aria-labelledby="organize-title">
+      <header>
+        <h2 id="organize-title">Pages</h2>
+        <button id="organize-left" type="button" title="Pivoter vers la gauche">↺ Pivoter</button>
+        <button id="organize-right" type="button" title="Pivoter vers la droite">↻ Pivoter</button>
+        <button id="organize-delete" type="button" title="Retirer les pages sélectionnées (Suppr)">Supprimer</button>
+        <button id="organize-extract" type="button" title="Enregistrer les pages sélectionnées dans un nouveau PDF">Extraire…</button>
+        <button id="organize-add" type="button" title="Ajouter les pages d'un autre PDF, à la suite">Ajouter un PDF…</button>
+      </header>
+      <p class="muted">Clic pour sélectionner (Ctrl ou Maj pour plusieurs), glisse pour changer l'ordre.</p>
+      <div id="organize-grid"></div>
+      <footer>
+        <span id="organize-count" class="muted"></span>
+        <span id="organize-status" class="muted" role="status"></span>
+        <button id="organize-cancel" type="button">Fermer</button>
+        <button id="organize-saveas" type="button">Copie…</button>
+        <button id="organize-save" type="button" class="primary">Enregistrer</button>
+      </footer>
     </dialog>
 
     <dialog id="about" aria-labelledby="about-title">
