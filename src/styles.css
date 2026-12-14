@@ -260,3 +260,29 @@ body.drawing .page .textLayer, body.drawing .page .hl-layer .note-mark { pointer
 }
 #draw-bar button.tool { font-size: 12px; padding: 3px 8px; }
 #draw-bar button.swatch[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
+
+/* ---- signature */
+.page .sig-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.page .sig { position: absolute; pointer-events: auto; cursor: move; touch-action: none; border: 1px dashed transparent; }
+.page .sig img { display: block; width: 100%; height: 100%; user-select: none; }
+.page .sig:hover, .page .sig.selected { border-color: #0a8ca9; }
+.page .sig .sig-del, .page .sig .sig-grip { position: absolute; display: none; }
+.page .sig:hover .sig-del, .page .sig:hover .sig-grip, .page .sig.selected .sig-del, .page .sig.selected .sig-grip { display: block; }
+.page .sig .sig-del { top: -12px; right: -12px; width: 22px; height: 22px; padding: 0; line-height: 1; border-radius: 50%; background: #0a8ca9; border-color: #0a8ca9; color: #fff; }
+.page .sig .sig-grip { right: -7px; bottom: -7px; width: 13px; height: 13px; border-radius: 3px; background: #0a8ca9; border: 2px solid #fff; cursor: nwse-resize; }
+body.drawing .page .sig { pointer-events: none; }
+dialog#sign { width: min(508px, 94vw); padding: 24px; color: var(--fg); background: var(--bar); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35); }
+dialog#sign::backdrop { background: rgba(0, 0, 0, 0.45); }
+dialog#sign h2 { margin: 0 0 12px; font-size: 18px; }
+dialog#sign button:not(.swatch) { border-radius: 999px; }
+dialog#sign button.link { border: 0; padding: 2px 4px; }
+.sign-paper { display: block; width: 100%; aspect-ratio: 23 / 9; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+img.sign-paper { object-fit: contain; padding: 16px; }
+#sign-pad { cursor: crosshair; touch-action: none; }
+.sign-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+#sign-inks { display: flex; gap: 8px; }
+#sign-inks .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); }
+#sign-msg { margin: 6px 0 0; }
+#sign-msg:empty { display: none; }
+dialog#sign .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+dialog#sign > p { margin: 14px 0 0; }

@@ -33,6 +33,7 @@
         <button id="btn-search-next" title="Résultat suivant">↓</button>
       </div>
       <button id="btn-draw" class="pdf-only" aria-pressed="false" title="Dessiner à main levée (Échap pour quitter)">Dessin</button>
+      <button id="btn-sign" class="pdf-only" title="Poser ta signature sur la page">Signer</button>
       <button id="btn-save" class="pdf-only" title="Enregistrer les annotations dans le fichier (Ctrl+S)">Enregistrer</button>
       <button id="btn-saveas" class="pdf-only" title="Enregistrer une copie annotée (Ctrl+Maj+S)">Copie…</button>
       <button id="btn-scripts" class="html-only" title="Autoriser ou bloquer les scripts de la page HTML (bloqués par défaut)">Scripts : Non</button>
@@ -64,6 +65,31 @@
       <textarea id="hl-note" rows="3" placeholder="Ajouter une note…"></textarea>
       <div class="hl-row"><span id="hl-colors"></span><button id="hl-del" class="link">Supprimer</button></div>
     </div>
+
+    <dialog id="sign" aria-labelledby="sign-title">
+      <h2 id="sign-title">Signature</h2>
+      <div id="sign-saved">
+        <img id="sign-preview" class="sign-paper" alt="Ta signature enregistrée" />
+        <div class="actions">
+          <button id="sign-forget" type="button">Oublier</button>
+          <button id="sign-redo" type="button">Refaire</button>
+          <button id="sign-cancel-saved" type="button">Annuler</button>
+          <button id="sign-place" type="button" class="primary" autofocus>Placer</button>
+        </div>
+      </div>
+      <div id="sign-new">
+        <canvas id="sign-pad" class="sign-paper" width="920" height="360" aria-label="Zone de signature"></canvas>
+        <div class="sign-row"><span id="sign-inks"></span><button id="sign-clear" type="button" class="link">Effacer</button></div>
+        <p id="sign-msg" class="muted" role="status"></p>
+        <div class="actions">
+          <button id="sign-import" type="button">Importer une image…</button>
+          <button id="sign-cancel" type="button">Annuler</button>
+          <button id="sign-use" type="button" class="primary">Placer</button>
+        </div>
+        <input id="sign-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+      </div>
+      <p class="muted">Gardée sur ton ordinateur. C'est une signature visuelle, pas une signature électronique certifiée.</p>
+    </dialog>
 
     <dialog id="about" aria-labelledby="about-title">
       <div id="about-main">

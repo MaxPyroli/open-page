@@ -2,6 +2,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { initDraw, makeInkLayer, redrawInk, setDrawing } from "./draw";
 import { extractHighlights } from "./highlights";
+import { initSign, makeSigLayer, redrawSignatures } from "./sign";
 import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty } from "./annotate";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -108,12 +109,13 @@ function renderRecent() {
 $("btn-clear-recent").addEventListener("click", () => saveRecent([]));
 renderRecent();
 
-async function openPath(path: string) {
+/** `keepView` : rechargement du document affiché (après enregistrement), sans bouger le zoom ni la position. */
+async function openPath(path: string, keepView = false) {
   const lower = path.toLowerCase();
   if (dirty && !(await ask("Des annotations ne sont pas enregistrées. Ouvrir un autre fichier quand même ?", { title: "Open Page", kind: "warning", okLabel: "Ouvrir", cancelLabel: "Annuler" }))) return;
   try {
     if (lower.endsWith(".pdf")) {
-      await openPdf(path);
+      await openPdf(path, keepView);
     } else if (lower.endsWith(".html") || lower.endsWith(".htm")) {
       await openHtml(path);
     } else {
@@ -173,7 +175,7 @@ scriptsBtn.addEventListener("click", () => {
 });
 applyScripts(false);
 
-async function openPdf(path: string) {
+async function openPdf(path: string, keepView = false) {
   const myLoad = ++loadId;
   const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_file", { path }));
   // Les surlignages déjà enregistrés par Open Page redeviennent modifiables.
@@ -192,22 +194,34 @@ async function openPdf(path: string) {
     return;
   }
 
+  // Mêmes pages, mêmes tailles : on reprend les images déjà rendues pour éviter tout clignotement.
+  const kept = keepView && pdf ? {
+    scale,
+    fitWidth,
+    top: els.viewer.scrollTop,
+    left: els.viewer.scrollLeft,
+    pages: views.map((v) => ({ width: v.baseWidth, height: v.baseHeight, canvas: v.el.querySelector("canvas") })),
+  } : null;
+
   closePdf();
   els.frame.removeAttribute("src");
-  resetForDocument(own.bytes, path, saved.marks, saved.ink);
+  resetForDocument(own.bytes, path, saved.marks, saved.ink, saved.signed);
   pdf = doc;
   pdfTask = task;
   setMode("pdf");
   els.pageTotal.textContent = `/ ${doc.numPages}`;
   els.pageInput.max = String(doc.numPages);
-  els.pageInput.value = "1";
-  els.viewer.scrollTop = 0;
+  if (!kept) {
+    els.pageInput.value = "1";
+    els.viewer.scrollTop = 0;
+  }
   clearSearch();
 
   const first = await doc.getPage(1);
   if (myLoad !== loadId) return;
   const vp = first.getViewport({ scale: 1 });
-  fitWidth = true;
+  fitWidth = kept ? kept.fitWidth : true;
+  if (kept) scale = kept.scale;
   views = [];
   els.pages.replaceChildren();
   observer?.disconnect();
@@ -221,16 +235,23 @@ async function openPdf(path: string) {
       index: i,
       el,
       page: i === 1 ? first : null,
-      baseWidth: vp.width,
-      baseHeight: vp.height,
+      baseWidth: kept?.pages[i - 1]?.width ?? vp.width,
+      baseHeight: kept?.pages[i - 1]?.height ?? vp.height,
       rendered: false,
       renderToken: 0,
       renderTask: null,
     };
     views.push(v);
     els.pages.appendChild(el);
+    const canvas = kept?.pages[i - 1]?.canvas;
+    if (canvas) el.append(canvas, makeHlLayer(i), makeInkLayer(i), makeSigLayer(i));
   }
-  applyScale(computeFitScale(), undefined, 1); // pages encore sans hauteur : on force la page 1
+  applyScale(kept ? kept.scale : computeFitScale(), undefined, 1); // pages encore sans hauteur : on force la page 1
+  if (kept) {
+    els.viewer.scrollTop = kept.top;
+    els.viewer.scrollLeft = kept.left;
+    els.pageInput.value = String(currentPage());
+  }
   views.forEach((v) => observer!.observe(v.el));
   void measureAllPages(doc, myLoad);
 }
@@ -298,6 +319,7 @@ function applyScale(next: number, anchor?: Anchor, forcePage?: number) {
     v.el.querySelector(".hl-layer")?.replaceWith(makeHlLayer(v.index));
   }
   redrawInk();
+  redrawSignatures();
   if (spot) {
     const r = spot.el.getBoundingClientRect();
     els.viewer.scrollLeft += r.left + spot.fx * r.width - spot.x;
@@ -407,7 +429,7 @@ async function renderPage(v: PageView) {
     // Échange d'un seul coup : l'ancienne image reste visible jusqu'ici.
     const textDiv = document.createElement("div");
     textDiv.className = "textLayer";
-    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv, makeInkLayer(v.index));
+    v.el.replaceChildren(canvas, makeHlLayer(v.index), textDiv, makeInkLayer(v.index), makeSigLayer(v.index));
     const textLayer = new pdfjs.TextLayer({
       textContentSource: v.page.streamTextContent(),
       container: textDiv,
@@ -694,6 +716,14 @@ initDraw({
   getScale: () => scale,
   pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
   markDirty: () => setDirty(true),
+});
+
+initSign({
+  viewer: els.viewer,
+  getScale: () => scale,
+  pageEls: () => views.map((v) => ({ index: v.index, el: v.el })),
+  markDirty: () => setDirty(true),
+  beforePlace: () => setDrawing(false),
 });
 
 initAnnotate({

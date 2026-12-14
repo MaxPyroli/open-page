@@ -1,5 +1,6 @@
 import type { Stroke } from "./draw";
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString } from "pdf-lib";
+import type { Signature } from "./sign";
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFImage } from "pdf-lib";
 
 /** Rectangle en unités de page à l'échelle 1, origine en haut à gauche (espace d'affichage). */
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -23,7 +24,7 @@ function rgb(hex: string): [number, number, number] {
 }
 
 /** Écrit les surlignages comme annotations PDF standard (/Highlight) et renvoie le nouveau PDF. */
-export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPdf: ToPdf, ink: Stroke[] = []): Promise<Uint8Array> {
+export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPdf: ToPdf, ink: Stroke[] = [], signatures: Signature[] = []): Promise<Uint8Array> {
   const doc = await PDFDocument.load(bytes); // un PDF chiffré est refusé plutôt qu'abîmé
   for (const h of list) {
     const page = doc.getPages()[h.page - 1];
@@ -55,6 +56,12 @@ export async function writeHighlights(bytes: Uint8Array, list: Highlight[], toPd
     page.node.addAnnot(ref);
   }
   for (const s of ink) writeStroke(doc, s, toPdf);
+  const images = new Map<string, PDFImage>(); // une même signature posée plusieurs fois n'est stockée qu'une fois
+  for (const s of signatures) {
+    let image = images.get(s.png);
+    if (!image) images.set(s.png, (image = await doc.embedPng(s.png)));
+    writeSignature(doc, s, image, toPdf);
+  }
   return doc.save();
 }
 
@@ -84,13 +91,60 @@ function writeStroke(doc: PDFDocument, s: Stroke, toPdf: ToPdf) {
   page.node.addAnnot(ref);
 }
 
+/** Signature : annotation /Stamp dont l'apparence dessine l'image. L'image d'origine est jointe pour la relire. */
+function writeSignature(doc: PDFDocument, s: Signature, image: PDFImage, toPdf: ToPdf) {
+  const page = doc.getPages()[s.page - 1];
+  if (!page) return;
+  // Coins bas-gauche, bas-droit et haut-gauche : ils suffisent, même sur une page pivotée.
+  const [bl, br, tl] = [toPdf(s.page, s.x, s.y + s.h), toPdf(s.page, s.x + s.w, s.y + s.h), toPdf(s.page, s.x, s.y)];
+  const tr = [br[0] + tl[0] - bl[0], br[1] + tl[1] - bl[1]];
+  const xs = [bl[0], br[0], tl[0], tr[0]];
+  const ys = [bl[1], br[1], tl[1], tr[1]];
+  const rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const matrix = [br[0] - bl[0], br[1] - bl[1], tl[0] - bl[0], tl[1] - bl[1], bl[0], bl[1]];
+  const look = doc.context.flateStream(`q ${matrix.map((n) => n.toFixed(3)).join(" ")} cm /Sig Do Q`, { Type: "XObject", Subtype: "Form", BBox: rect, Resources: { XObject: { Sig: image.ref } } });
+  const ref = doc.context.register(doc.context.obj({
+    Type: "Annot",
+    Subtype: "Stamp",
+    Rect: rect,
+    F: 4,
+    T: PDFHexString.fromText("Open Page"),
+    AP: { N: doc.context.register(look) },
+    OPCorners: [...bl, ...br, ...tl],
+    OPImage: PDFString.of(s.png),
+  }));
+  page.node.addAnnot(ref);
+}
+
 /** Annotation relue dans un PDF, encore en coordonnées PDF. */
 export type Stored =
   | { kind: "highlight"; page: number; quad: number[]; color: string; note: string }
-  | { kind: "ink"; page: number; paths: number[][]; color: string; width: number };
+  | { kind: "ink"; page: number; paths: number[][]; color: string; width: number }
+  | { kind: "signature"; page: number; corners: number[]; png: string };
+
+/** Supprime les objets d'une annotation retirée : sinon le fichier grossit à chaque enregistrement. */
+function discard(doc: PDFDocument, ref: unknown, annot: PDFDict) {
+  const drop = (r: unknown) => { if (r instanceof PDFRef) doc.context.delete(r); };
+  const ap = annot.lookup(PDFName.of("AP"));
+  if (ap instanceof PDFDict) {
+    const normal = ap.get(PDFName.of("N"));
+    const form = normal instanceof PDFRef ? doc.context.lookup(normal) : undefined;
+    const resources = (form as { dict?: PDFDict } | undefined)?.dict?.lookup(PDFName.of("Resources"));
+    const xobjects = resources instanceof PDFDict ? resources.lookup(PDFName.of("XObject")) : undefined;
+    if (xobjects instanceof PDFDict) {
+      for (const [, image] of xobjects.entries()) {
+        const stream = image instanceof PDFRef ? (doc.context.lookup(image) as { dict?: PDFDict } | undefined) : undefined;
+        drop(stream?.dict?.get(PDFName.of("SMask")));
+        drop(image);
+      }
+    }
+    drop(normal);
+  }
+  drop(ref);
+}
 
 /**
- * Retire du PDF les surlignages et dessins écrits par Open Page et les renvoie à part, pour que l'appli
+ * Retire du PDF les surlignages, dessins et signatures écrits par Open Page et les renvoie à part, pour que l'appli
  * les réaffiche et les laisse modifiables. Ceux des autres logiciels restent dans le PDF, intacts.
  */
 export async function extractHighlights(bytes: Uint8Array): Promise<{ bytes: Uint8Array; found: Stored[] }> {
@@ -118,7 +172,13 @@ export async function extractHighlights(bytes: Uint8Array): Promise<{ bytes: Uin
         const w = border instanceof PDFDict ? border.lookup(PDFName.of("W")) : undefined;
         const paths = Array.from({ length: list.size() }, (_, j) => numbers(list.lookup(j, PDFArray)));
         own.unshift({ kind: "ink", page: index + 1, paths, color, width: w instanceof PDFNumber ? w.asNumber() : 3 });
+      } else if (subtype === PDFName.of("Stamp")) {
+        const corners = a.lookup(PDFName.of("OPCorners"));
+        const png = text(a.lookup(PDFName.of("OPImage")));
+        if (!(corners instanceof PDFArray) || !png.startsWith("data:image/png;base64,")) continue;
+        own.unshift({ kind: "signature", page: index + 1, corners: numbers(corners), png });
       } else continue;
+      discard(doc, annots.get(i), a);
       annots.remove(i);
     }
     found.push(...own);
