@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Paquets Store (reconstruits par store/build-packages.ps1)
+store/packages
+store/build

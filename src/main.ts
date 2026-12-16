@@ -7,6 +7,7 @@ import { initTextBoxes, makeTextLayer, redrawTextBoxes, setTyping } from "./text
 import { initForms, loadFields, makeFormLayer } from "./forms";
 import { initAnnotate, makeHlLayer, fromStored, resetForDocument, updateTitle, saveDoc, setDirty, dirty, markSaved, currentDocument } from "./annotate";
 import { initOrganize } from "./organize";
+import { checkForUpdate, autoCheckEnabled, setAutoCheck } from "./update";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
@@ -605,7 +606,7 @@ els.searchInput.addEventListener("keydown", (e) => {
 // Thème : Auto (suit le système) → Clair → Sombre. « Sombre » assombrit aussi les pages.
 type Theme = "auto" | "light" | "dark";
 const THEMES: Theme[] = ["auto", "light", "dark"];
-const THEME_LABEL: Record<Theme, string> = { auto: "◐ Auto", light: "◐ Clair", dark: "◐ Sombre" };
+const THEME_LABEL: Record<Theme, string> = { auto: "Thème : Auto", light: "Thème : Clair", dark: "Thème : Sombre" };
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 let theme: Theme = "auto";
 
@@ -698,6 +699,23 @@ privacyBtn.addEventListener("click", () => showPage(privacyBtn.textContent === "
 licencesBtn.addEventListener("click", () => showPage(licencesBtn.textContent === "Retour" ? null : "licences"));
 $("btn-about-close").addEventListener("click", () => about.close());
 about.addEventListener("click", (e) => { if (e.target === about) about.close(); });
+
+// Menu « ⋯ » : il se referme après une action (sauf le thème, qu'on essaie plusieurs fois).
+const moreMenu = $("more-menu");
+const autoBtn = $("btn-autoupdate");
+// Version Microsoft Store : les mises à jour passent par le Store, rien à proposer ici.
+const STORE = import.meta.env.VITE_STORE === "1";
+if (STORE) { autoBtn.remove(); $("btn-update").remove(); }
+const showAuto = () => { autoBtn.textContent = `Vérifier au lancement : ${autoCheckEnabled() ? "Oui" : "Non"}`; };
+showAuto();
+autoBtn.addEventListener("click", () => { setAutoCheck(!autoCheckEnabled()); showAuto(); });
+if (!STORE) $("btn-update").addEventListener("click", () => void checkForUpdate(true));
+moreMenu.addEventListener("click", (e) => {
+  const button = (e.target as Element).closest("button");
+  if (button && button !== els.theme && button !== autoBtn) moreMenu.hidePopover();
+});
+// Vérification discrète quelques secondes après le lancement (jamais en développement).
+if (!import.meta.env.DEV && !STORE) window.setTimeout(() => { if (autoCheckEnabled()) void checkForUpdate(false); }, 4000);
 
 // ---------------------------------------------------------------- démarrage
 

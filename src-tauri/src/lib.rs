@@ -70,7 +70,12 @@ fn initial_file() -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Version Microsoft Store (VITE_STORE=1 à la compilation) : le Store fait les mises à jour.
+    if option_env!("VITE_STORE").is_none() {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![read_file, write_file, initial_file, allow_dir])
         .run(tauri::generate_context!())

@@ -1,0 +1,90 @@
+name: Release
+
+# Publier une version : `git tag v0.3.0 && git push origin v0.3.0`
+# (la version du tag doit être celle de package.json, tauri.conf.json et Cargo.toml).
+# Prérequis : secret TAURI_SIGNING_PRIVATE_KEY (clé de signature des mises à jour, voir README).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            platform: windows-aarch64
+          - name: x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+    runs-on: ${{ matrix.runner }}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run build
+      - name: Construire l'installeur signé
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --target ${{ matrix.target }} --bundles nsis --config src-tauri/tauri.release.conf.json
+      - name: Nommer les fichiers
+        shell: bash
+        run: |
+          mkdir out
+          dir=src-tauri/target/${{ matrix.target }}/release/bundle/nsis
+          cp "$(ls $dir/*-setup.exe)" out/OpenPage-Setup-${{ matrix.name }}.exe
+          cp "$(ls $dir/*-setup.exe.sig)" out/OpenPage-Setup-${{ matrix.name }}.exe.sig
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: out/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: out
+      - name: latest.json et publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          tag = os.environ["TAG"]
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+          platforms = {}
+          for name, key in (("x64", "windows-x86_64"), ("arm64", "windows-aarch64")):
+              sig = open(f"out/OpenPage-Setup-{name}.exe.sig").read().strip()
+              platforms[key] = {"signature": sig, "url": f"{base}/OpenPage-Setup-{name}.exe"}
+          json.dump({
+              "version": tag.lstrip("v"),
+              "notes": "",
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }, open("out/latest.json", "w"), indent=2)
+          PY
+          gh release create "$TAG" out/*.exe out/latest.json --repo "$GITHUB_REPOSITORY" --title "Open Page ${TAG#v}" --generate-notes

@@ -1,7 +1,7 @@
 # Open Page
 
 Lis et annote des **PDF**, lis des fichiers **HTML** locaux.
-Application de bureau native (Tauri), légère, **hors ligne** : aucun fichier ne quitte ton ordinateur.
+Application de bureau native (Tauri), légère, qui fonctionne sans connexion : aucun fichier ne quitte ton ordinateur. Elle contacte seulement GitHub pour chercher les mises à jour.
 
 Cible principale : **Windows ARM64** (aussi Windows x64, macOS et Linux).
 
@@ -33,6 +33,12 @@ npm run tauri build    # produit l'installeur
 
 Le workflow GitHub Actions `Build Windows` produit l'installeur NSIS pour
 Windows ARM64 et x64 (artefacts téléchargeables depuis l'onglet Actions).
+
+## Mises à jour intégrées
+
+L'appli cherche une nouvelle version sur GitHub (au lancement, désactivable, ou via le menu « ⋯ ») et s'installe par-dessus l'ancienne. Les mises à jour sont signées : la clé publique est dans `src-tauri/tauri.conf.json`, la clé privée n'est **jamais** dans le dépôt (copie locale : `~/.tauri/openpage-updater.key`).
+
+Publier une version : mettre le même numéro dans `package.json`, `src-tauri/tauri.conf.json` et `src-tauri/Cargo.toml`, commiter, puis `git tag vX.Y.Z && git push origin vX.Y.Z`. Le workflow `Release` construit les deux installeurs signés, crée la release et son `latest.json`. Prérequis : le secret GitHub `TAURI_SIGNING_PRIVATE_KEY` (contenu du fichier de clé privée).
 
 ## Stack
 

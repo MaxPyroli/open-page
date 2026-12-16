@@ -18,10 +18,13 @@ Version publiée : **0.2.0**. « À publier » : fait dans le code, pas encore d
 | Annotations | Garder le zoom à l'enregistrement | ✅ | 0.2.0 |
 | Formulaires | Remplir les champs des formulaires PDF | ✅ | 0.2.0 |
 | Formulaires | Ajouter du texte libre sur la page | ✅ | 0.2.0 |
+| Interface | Mises à jour intégrées (vérification au lancement, bouton, installation signée) | ✅ | À publier |
+| Interface | Habillage « papier » et barre d'outils groupée (menu ⋯) | ✅ | À publier |
 | Pages | Réorganiser, supprimer, pivoter | ✅ | À publier |
 | Pages | Fusionner et découper (extraire des pages) | ✅ | À publier |
 | Édition | Modifier le texte existant d'un PDF (piste : MuPDF WASM, licence AGPL) | 💡 | |
 | Distribution | Installeur personnalisé x64 et ARM64 | ✅ | 0.1.0 |
+| Distribution | Paquets et fiche Microsoft Store (`store/`) | 🟡 | À soumettre |
 | Distribution | Publication sur GitHub | ✅ | 0.1.0 |
 | Distribution | Page de confidentialité et licences dans l'appli | ✅ | 0.1.0 |
 

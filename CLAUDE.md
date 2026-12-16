@@ -1,6 +1,6 @@
 # Open Page
 
-Appli de bureau (Tauri 2 + TypeScript/Vite) pour lire et annoter des PDF (pdf.js) et lire des fichiers HTML locaux. Hors ligne. Cible principale : Windows ARM64.
+Appli de bureau (Tauri 2 + TypeScript/Vite) pour lire et annoter des PDF (pdf.js) et lire des fichiers HTML locaux. Fonctionne sans connexion. Cible principale : Windows ARM64.
 
 ## Commandes
 - `npm install` puis `npm run tauri dev` : lancer l'appli (Rust + prérequis Tauri de l'OS requis).
@@ -8,8 +8,9 @@ Appli de bureau (Tauri 2 + TypeScript/Vite) pour lire et annoter des PDF (pdf.js
 - Build Windows ARM64 / x64 : workflow GitHub Actions `Build Windows` (installeur NSIS dans les artefacts).
 
 ## Repères
-- Front : `src/main.ts` (lecteur, zoom, recherche, thème, à propos), `src/annotate.ts` (surlignage, notes, enregistrement), `src/draw.ts` (dessin à main levée), `src/sign.ts` (signature), `src/textbox.ts` (texte libre), `src/forms.ts` (champs de formulaire), `src/organize.ts` + `src/pages.ts` (écran Pages : ordre, rotation, fusion, extraction) et `src/highlights.ts` (écriture des annotations /Highlight dans le PDF avec pdf-lib), `src/styles.css`, `index.html`. `public/` : cmaps et polices pdf.js (hors ligne), `confidentialite.html`.
+- Front : `src/main.ts` (lecteur, zoom, recherche, thème, à propos), `src/annotate.ts` (surlignage, notes, enregistrement), `src/draw.ts` (dessin à main levée), `src/sign.ts` (signature), `src/textbox.ts` (texte libre), `src/forms.ts` (champs de formulaire), `src/organize.ts` + `src/pages.ts` (écran Pages : ordre, rotation, fusion, extraction) et `src/highlights.ts` (écriture des annotations /Highlight dans le PDF avec pdf-lib), `src/update.ts` (mises à jour intégrées, plugin updater de Tauri), `src/styles.css`, `index.html`. `public/` : cmaps et polices pdf.js (hors ligne), `confidentialite.html`.
 - Rust : `src-tauri/src/lib.rs` (commandes `read_file`, `write_file`, `initial_file`, `allow_dir` pour le lecteur HTML via le protocole `asset:`).
+- Microsoft Store : `store/` (manifeste MSIX, `build-packages.ps1`, fiche, étapes). La version Store (`VITE_STORE=1`) n'a pas la mise à jour intégrée.
 - Le suivi des tâches est dans Tool Proj, projet « Liseuse PDF HTML » (nom de travail).
 - Tableau d'avancement : `AVANCEMENT.md` ; le mettre à jour quand une fonction est finie ou publiée.
 - Icône : `branding/` (brouillons et PNG source) ; icônes générées avec `npx tauri icon`.
@@ -22,4 +23,4 @@ Appli de bureau (Tauri 2 + TypeScript/Vite) pour lire et annoter des PDF (pdf.js
 
 ## Spécifique à Open Page
 - Nom : « Open Page » (identifiant `fr.panamedev.openpage`). Accent : cyan de la réserve de la charte (`#0a8ca9`, encre `#046378`, sombre `#3dbfdc`) ; icône : deux feuilles (PDF + HTML) et un surligneur.
-- « Hors ligne » est exact (aucune requête réseau de l'appli). Réserve : une page HTML ouverte peut demander des ressources en ligne ; voir `public/confidentialite.html` (à mettre à jour avec la date si on change quoi que ce soit).
+- Ne plus écrire « hors ligne » : l'appli contacte GitHub pour les mises à jour (au lancement, désactivable, et à la demande). Écrire « fonctionne sans connexion ». Mises à jour : clé publique dans `tauri.conf.json`, clé privée hors dépôt, workflow `Release` sur tag `v*`. Réserve : une page HTML ouverte peut demander des ressources en ligne ; voir `public/confidentialite.html` (à mettre à jour avec la date si on change quoi que ce soit).
