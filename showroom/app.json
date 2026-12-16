@@ -1,0 +1,43 @@
+{
+  "slug": "open-page",
+  "name": "Open Page",
+  "icon": "icon.png",
+  "tag": "Windows",
+  "tagline": "Lire et annoter tes PDF, ouvrir tes pages HTML.",
+  "pitch": "Un lecteur de PDF pour annoter, remplir et signer, et un lecteur de pages HTML, pour Windows sur PC ARM comme x64. Tes fichiers restent sur ton ordinateur et l'appli fonctionne sans connexion.",
+  "accent": "#0a8ca9",
+  "glow": "#1aa9c8",
+  "tile": "#0a8ca9",
+  "format": "window",
+  "chips": ["Windows", "ARM64 et x64", "PDF", "HTML"],
+  "hero_hint": "Un PDF ouvert, surligné et annoté",
+  "features": [
+    {
+      "title": "Lire tes PDF",
+      "text": "Affichage continu, zoom au trackpad, recherche dans le texte, thème clair ou sombre. Les images gardent leurs couleurs.",
+      "hint": "Un PDF ouvert, surligné et annoté"
+    },
+    {
+      "title": "Annoter",
+      "text": "Surligne, ajoute des notes, dessine à main levée. Tout est écrit dans ton fichier quand tu l'enregistres.",
+      "hint": "L'outil de dessin en action"
+    },
+    {
+      "title": "Remplir et signer",
+      "text": "Remplis les formulaires, ajoute du texte sur la page et pose ta signature, dessinée ou importée (signature visuelle, pas certifiée).",
+      "hint": "Une signature posée sur un document"
+    },
+    {
+      "title": "Lire tes pages HTML",
+      "text": "Ouvre une page HTML enregistrée sur ton ordinateur. Ses scripts sont bloqués tant que tu ne les autorises pas.",
+      "hint": "Une page HTML locale ouverte"
+    }
+  ],
+  "links": [
+    { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-x64.exe", "arch": "x64" },
+    { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-arm64.exe", "arch": "ARM64", "label": "Version ARM64", "secondary": true }
+  ],
+  "legal": [],
+  "shots": ["01-light.jpg", "01-dark.jpg", "02-light.jpg", "02-dark.jpg", "03-light.jpg", "03-dark.jpg", "04-light.jpg", "04-dark.jpg"],
+  "privacy_page": "public/confidentialite.html"
+}
