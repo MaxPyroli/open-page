@@ -31,6 +31,11 @@
       "title": "Lire tes pages HTML",
       "text": "Ouvre une page HTML enregistrée sur ton ordinateur. Ses scripts sont bloqués tant que tu ne les autorises pas.",
       "hint": "Une page HTML locale ouverte"
+    },
+    {
+      "title": "Ranger les pages",
+      "text": "Change l'ordre, pivote ou supprime des pages, ajoute un autre PDF, extrais celles que tu veux dans un nouveau fichier.",
+      "hint": "L'écran Pages avec ses vignettes"
     }
   ],
   "links": [
@@ -38,6 +43,6 @@
     { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-arm64.exe", "arch": "ARM64", "label": "Version ARM64", "secondary": true }
   ],
   "legal": [],
-  "shots": ["01-light.jpg", "01-dark.jpg", "02-light.jpg", "02-dark.jpg", "03-light.jpg", "03-dark.jpg", "04-light.jpg", "04-dark.jpg"],
+  "shots": ["01-light.jpg", "01-dark.jpg", "02-light.jpg", "02-dark.jpg", "03-light.jpg", "03-dark.jpg", "04-light.jpg", "04-dark.jpg", "05-light.jpg", "05-dark.jpg"],
   "privacy_page": "public/confidentialite.html"
 }
