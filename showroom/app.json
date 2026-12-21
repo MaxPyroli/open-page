@@ -40,7 +40,8 @@
   ],
   "links": [
     { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-x64.exe", "arch": "x64" },
-    { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-arm64.exe", "arch": "ARM64", "label": "Version ARM64", "secondary": true }
+    { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-arm64.exe", "arch": "ARM64", "label": "Version ARM64", "secondary": true },
+    { "kind": "project", "url": "https://apps.microsoft.com/detail/9pk0gzg5tm8t", "label": "Microsoft Store" }
   ],
   "legal": [],
   "shots": ["01-light.jpg", "01-dark.jpg", "02-light.jpg", "02-dark.jpg", "03-light.jpg", "03-dark.jpg", "04-light.jpg", "04-dark.jpg", "05-light.jpg", "05-dark.jpg"],

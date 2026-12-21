@@ -5,6 +5,11 @@ Application de bureau native (Tauri), légère, qui fonctionne sans connexion : 
 
 Cible principale : **Windows ARM64** (aussi Windows x64, macOS et Linux).
 
+## Télécharger
+
+- [Microsoft Store](https://apps.microsoft.com/detail/9pk0gzg5tm8t) : installation et mises à jour par le Store.
+- [Installeurs GitHub](https://github.com/MaxPyroli/open-page/releases/latest) (x64 et ARM64) : mises à jour intégrées.
+
 ## État (V1 en cours)
 
 - [x] Ouvrir un PDF (bouton, glisser-déposer, double-clic), affichage continu

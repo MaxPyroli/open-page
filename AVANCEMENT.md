@@ -1,6 +1,6 @@
 # Open Page : avancement
 
-Mis à jour le 16 décembre 2026. ✅ fait · ⬜ à faire · 💡 idée pour plus tard
+Mis à jour le 21 décembre 2026. ✅ fait · ⬜ à faire · 💡 idée pour plus tard
 
 Version publiée : **0.3.0**. « À publier » : fait dans le code, pas encore dans une version à télécharger.
 
@@ -24,7 +24,7 @@ Version publiée : **0.3.0**. « À publier » : fait dans le code, pas encore d
 | Pages | Fusionner et découper (extraire des pages) | ✅ | 0.3.0 |
 | Édition | Modifier le texte existant d'un PDF (piste : MuPDF WASM, licence AGPL) | 💡 | |
 | Distribution | Installeur personnalisé x64 et ARM64 | ✅ | 0.1.0 |
-| Distribution | Paquets et fiche Microsoft Store (`store/`) | 🟡 | À soumettre |
+| Distribution | Paquets et fiche Microsoft Store (`store/`) | ✅ | 0.3.0 |
 | Distribution | Publication sur GitHub | ✅ | 0.1.0 |
 | Distribution | Page de confidentialité et licences dans l'appli | ✅ | 0.1.0 |
 
