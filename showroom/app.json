@@ -10,7 +10,7 @@
   "tile": "#0a8ca9",
   "format": "window",
   "chips": ["Windows", "ARM64 et x64", "PDF", "HTML"],
-  "hero_hint": "Un PDF ouvert, surligné et annoté",
+  "hero_hint": "L'écran d'accueil avec les documents récents",
   "features": [
     {
       "title": "Lire tes PDF",
@@ -41,9 +41,9 @@
   "links": [
     { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-x64.exe", "arch": "x64" },
     { "kind": "windows", "github": "MaxPyroli/open-page", "file": "OpenPage-Setup-arm64.exe", "arch": "ARM64", "label": "Version ARM64", "secondary": true },
-    { "kind": "project", "url": "https://apps.microsoft.com/detail/9pk0gzg5tm8t", "label": "Microsoft Store" }
+    { "kind": "msstore", "url": "https://apps.microsoft.com/detail/9pk0gzg5tm8t" }
   ],
   "legal": [],
-  "shots": ["01-light.jpg", "01-dark.jpg", "02-light.jpg", "02-dark.jpg", "03-light.jpg", "03-dark.jpg", "04-light.jpg", "04-dark.jpg", "05-light.jpg", "05-dark.jpg"],
+  "shots": ["01-light.jpg", "01-dark.jpg", "02-light.jpg", "02-dark.jpg", "03-light.jpg", "03-dark.jpg", "04-light.jpg", "04-dark.jpg", "05-light.jpg", "05-dark.jpg", "06-light.jpg", "06-dark.jpg"],
   "privacy_page": "public/confidentialite.html"
 }
